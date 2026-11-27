@@ -35,11 +35,6 @@ const SIDEBAR_CONFIG = {
         children: SERVICE_CAPABILITIES.map((capability) => ({ label: capability.name, path: `/services#${capability.id}` })),
       },
       { label: "활용 사례", path: "/services#use-cases" },
-      {
-        label: "민탁 해상교통 3D 지도 (접근 제한)",
-        path: "https://mintac-maritime-atlas.stevenlim.chatgpt.site",
-        external: true,
-      },
       { label: "자주 묻는 질문", path: "/services#faq" },
       { label: "다음 기능", path: "/services#next" },
     ],
@@ -190,11 +185,6 @@ export default function Sidebar({ section }) {
           return (
             <div key={item.path}>
               <div className={styles.row}>
-                {item.external ? (
-                  <a href={item.path} target="_blank" rel="noopener noreferrer" className={styles.link}>
-                    {item.label}
-                  </a>
-                ) : (
                 <Link
                   to={item.path}
                   aria-current={ariaCurrentFor(item.path)}
@@ -202,7 +192,6 @@ export default function Sidebar({ section }) {
                 >
                   {item.label}
                 </Link>
-                )}
                 {hasChildren && (
                   <button
                     type="button"

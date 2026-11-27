@@ -60,6 +60,12 @@ function PresetCard({ item, slug }) {
           </ul>
         )}
 
+        {item.externalUrl && (
+          <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" className={styles.openLink}>
+            {item.name} 열기 (새 탭)
+          </a>
+        )}
+
         {item.scene && (
           <Link to={`/product/${slug}/${item.id}`} className={styles.openLink}>
             3D 공간 열기
