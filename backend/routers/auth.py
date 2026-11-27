@@ -1,3 +1,4 @@
+from services.mintac_session import COOKIE_NAME, COOKIE_PATH
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -90,6 +91,7 @@ def logout(request: Request, response: Response, session: Session = Depends(get_
     """Forget this device. Works without a valid access token."""
     revoke_device(session, request.cookies.get(REMEMBER_COOKIE))
     clear_remember_cookie(response)
+    response.delete_cookie(COOKIE_NAME, path=COOKIE_PATH, secure=True, httponly=True, samesite="strict")
     return {"ok": True}
 
 

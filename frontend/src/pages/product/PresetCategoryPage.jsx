@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { findPresetCategory } from "../../data/productPresets";
+import { readToken, tokenSecondsLeft } from "../../services/session";
 import styles from "./Product.module.css";
 
 function PresetCard({ item, slug }) {
@@ -60,6 +61,12 @@ function PresetCard({ item, slug }) {
           </ul>
         )}
 
+        {item.launchPath && (
+          <Link to={item.launchPath} className={styles.openLink}>
+            {item.name} 열기
+          </Link>
+        )}
+
         {item.externalUrl && (
           <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" className={styles.openLink}>
             {item.name} 열기 (새 탭)
@@ -98,7 +105,9 @@ export default function PresetCategoryPage() {
     );
   }
 
-  const { label, desc, holds, items } = category;
+  const { label, desc, holds } = category;
+  const isSignedIn = (tokenSecondsLeft(readToken()) ?? 0) > 0;
+  const items = category.items.filter((item) => !item.memberOnly || isSignedIn);
 
   return (
     <div className={styles.page}>

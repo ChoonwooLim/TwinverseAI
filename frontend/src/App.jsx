@@ -12,6 +12,7 @@ const AboutPage = lazy(() => import("./pages/AboutPage"));
 const ServicesPage = lazy(() => import("./pages/ServicesPage"));
 const DesignGallery = lazy(() => import("./pages/DesignGallery"));
 const ProductOverview = lazy(() => import("./pages/product/ProductOverview"));
+const MintacAtlasPage = lazy(() => import("./pages/product/MintacAtlasPage"));
 const PresetCategoryPage = lazy(() => import("./pages/product/PresetCategoryPage"));
 const PresetDetailPage = lazy(() => import("./pages/product/PresetDetailPage"));
 const SpaceViewerPage = lazy(() => import("./pages/product/SpaceViewerPage"));
@@ -75,6 +76,7 @@ export default function App() {
             <Route path="/designs" element={<DesignGallery />} />
             <Route path="/product" element={<ProductOverview />} />
             <Route path="/product/:category" element={<PresetCategoryPage />} />
+            <Route path="/product/website/mintac-atlas" element={<MintacAtlasPage />} />
             {/* The static "3d-space" segment outranks the dynamic one below, so 3D spaces open in the viewer. */}
             <Route path="/product/3d-space/:presetId" element={<SpaceViewerPage />} />
             {/* Public page; its administrator-only media are gated inside the page and on the server. */}

@@ -18,6 +18,8 @@ import { cineRecastDragon } from "./presets/cineRecastDragon";
  * @property {string} [source]  Path or URL of the source asset (e.g. a three.js scene module or a .glb file). Shown as text only, never loaded.
  * @property {string} [updatedAt] Last update date, YYYY-MM-DD.
  * @property {string} [externalUrl] Published website to open in a new tab, when applicable.
+ * @property {string} [launchPath] Internal viewer route for an interactive preset.
+ * @property {boolean} [memberOnly] Only include this card in the signed-in experience.
  * @property {string} [scene]   Key in src/spaces/registry.js when the preset has an openable 3D scene;
  *                              the card then links to /product/{category}/{id}. Only used in "3d-space".
  * @property {PresetDetail} [detail] Full record shown on the preset's own page.
@@ -182,7 +184,8 @@ export const PRESET_CATEGORIES = [
         summary: "3D 지형에서 가상 선박 항로를 재생하고 도크 접근을 살펴보는 웹 지도입니다. 열람 권한이 있는 계정으로만 이용할 수 있습니다.",
         tool: "CesiumJS",
         tags: ["해상교통", "디지털 트윈", "접근 제한"],
-        externalUrl: "https://mintac-maritime-atlas.stevenlim.chatgpt.site",
+        launchPath: "/product/website/mintac-atlas",
+        memberOnly: true,
       },
     ],
   },
