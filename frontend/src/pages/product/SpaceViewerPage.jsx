@@ -4,6 +4,7 @@ import { getSpaceViewerKind, hasSpaceScene } from "../../spaces/registry";
 import SpaceViewport from "../../spaces/SpaceViewport";
 import SparkLodViewport from "../../spaces/spark-streaming-lod/SparkLodViewport";
 import SparkInteractivityViewport from "../../spaces/spark-interactivity/SparkInteractivityViewport";
+import ShipyardViewport from "../../spaces/masbate-shipyard/ShipyardViewport";
 import styles from "./Product.module.css";
 import viewer from "./SpaceViewer.module.css";
 
@@ -41,10 +42,21 @@ const SPARK_INTERACTIVITY_CONTROLS = [
   ["처음 시점으로", "상단 '처음 시점으로' 버튼으로 카메라 구도를 초기화합니다."],
 ];
 
+const SHIPYARD_CONTROLS = [
+  ["시점 회전", "마우스 왼쪽 드래그 · 터치는 한 손가락으로 끌기"],
+  ["확대·축소", "마우스 휠 · 터치는 두 손가락 오므리기·벌리기"],
+  ["평행 이동", "마우스 오른쪽 드래그 · 터치는 두 손가락으로 끌기"],
+  ["키보드 이동", "화면을 클릭한 뒤 W A S D(또는 방향키)로 앞뒤·좌우, Q 하강 · E 상승, Shift를 누르면 4배 빠르게"],
+  ["시점 바로가기", "숫자 1~8 또는 화면 아래 버튼. 전체 조감, 게이트에서 본 도크, 선박과 크레인, 바다 쪽 원경, 도크 안 선체 옆, 공장동과 야드, 육지 쪽 정문, 예인선과 안벽으로 부드럽게 이동합니다."],
+  ["조작 해제", "Esc. 키보드가 페이지 스크롤로 돌아갑니다."],
+  ["다른 보기 방식", "화면 위 카드에서 데스크톱 실행파일·픽셀 스트리밍·Unreal Engine 웹 버전을 고를 수 있습니다. 준비되는 대로 열립니다."],
+];
+
 const CONTROLS_BY_KIND = {
   walkable: WALKABLE_CONTROLS,
   "spark-lod": SPARK_LOD_CONTROLS,
   "spark-interactivity": SPARK_INTERACTIVITY_CONTROLS,
+  shipyard: SHIPYARD_CONTROLS,
 };
 
 export default function SpaceViewerPage() {
@@ -79,6 +91,8 @@ export default function SpaceViewerPage() {
         <SparkLodViewport key={preset.id} sceneKey={preset.scene} title={preset.name} poster={preset.thumbnail} />
       ) : viewerKind === "spark-interactivity" ? (
         <SparkInteractivityViewport key={preset.id} sceneKey={preset.scene} title={preset.name} poster={preset.thumbnail} />
+      ) : viewerKind === "shipyard" ? (
+        <ShipyardViewport key={preset.id} sceneKey={preset.scene} title={preset.name} poster={preset.thumbnail} />
       ) : (
         <SpaceViewport key={preset.id} sceneKey={preset.scene} title={preset.name} poster={preset.thumbnail} />
       )}

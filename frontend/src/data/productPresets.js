@@ -97,6 +97,7 @@ const thumbnails = import.meta.glob("../spaces/*/assets/thumbnail.jpg", { eager:
 const nationalAssemblyThumbnail = thumbnails["../spaces/national-assembly/assets/thumbnail.jpg"];
 const sparkStreamingLodThumbnail = thumbnails["../spaces/spark-streaming-lod/assets/thumbnail.jpg"];
 const sparkInteractivityThumbnail = thumbnails["../spaces/spark-interactivity/assets/thumbnail.jpg"];
+const masbateShipyardThumbnail = thumbnails["../spaces/masbate-shipyard/assets/thumbnail.jpg"];
 
 /** @type {PresetCategory[]} */
 export const PRESET_CATEGORIES = [
@@ -162,6 +163,18 @@ export const PRESET_CATEGORIES = [
         source: "frontend/src/spaces/spark-interactivity",
         updatedAt: "2026-11-19",
         scene: "spark-interactivity",
+      },
+      {
+        id: "masbate-shipyard",
+        name: "그레이빙 도크 조선소 실사 개념 모델",
+        summary:
+          "필리핀 마스바테의 열대 해안에 자리한 그레이빙(건식) 도크 조선소를 그려 본 개념 모델입니다. Blender로 새로 모델링하고 실사 PBR 재질로 렌더링했으며, 실측이나 설계 자료가 아니라 세부 치수와 배치는 실제와 다릅니다.",
+        tool: "Blender 4.5 · three.js r187",
+        tags: ["조선소", "실사 PBR", "WASD 이동"],
+        thumbnail: masbateShipyardThumbnail,
+        source: "frontend/src/spaces/masbate-shipyard",
+        updatedAt: "2026-11-28",
+        scene: "masbate-shipyard",
       },
     ],
   },

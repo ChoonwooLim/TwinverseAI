@@ -1,0 +1,260 @@
+/* Masbate shipyard viewer: option cards, view shortcuts, credits. Site tokens only. */
+
+.root {
+  display: grid;
+  gap: var(--sp-4, 1rem);
+}
+
+/* ── Viewing options ── */
+
+.optionsTitle {
+  margin: 0 0 var(--sp-3, 0.75rem);
+  font-family: var(--font-display, "Noto Sans KR"), sans-serif;
+  font-size: var(--text-base, 0.95rem);
+  font-weight: 700;
+  color: var(--text-primary, #fff);
+}
+
+.optionList {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-3, 0.75rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2, 0.5rem);
+  min-width: 0;
+  padding: var(--sp-4, 1rem);
+  background: var(--glass-bg, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
+  border-radius: var(--radius-md, 10px);
+}
+
+.option[data-status="active"] {
+  border-color: var(--neon-cyan, #00d4ff);
+}
+
+.option[data-status="soon"] {
+  background: transparent;
+}
+
+.optionHead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2, 0.5rem);
+}
+
+.optionTitle {
+  font-family: var(--font-display, "Noto Sans KR"), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--text-primary, #fff);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 var(--sp-2, 0.5rem);
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 600;
+  border-radius: 100px;
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.2));
+  color: var(--text-secondary, #ccc);
+  white-space: nowrap;
+}
+
+.status[data-status="active"],
+.status[data-status="live"] {
+  color: #07131a;
+  background: var(--neon-cyan, #00d4ff);
+  border-color: transparent;
+}
+
+.optionNote {
+  margin: 0;
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-xs, 0.75rem);
+  line-height: 1.6;
+  color: var(--text-tertiary, #888);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.option[data-status="active"] .optionNote {
+  color: var(--text-secondary, #ccc);
+}
+
+.optionAction {
+  display: grid;
+  gap: var(--sp-2, 0.5rem);
+  margin-top: auto;
+}
+
+.optionLink {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--sp-3, 0.75rem);
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  font-weight: 600;
+  color: #07131a;
+  background: var(--neon-cyan, #00d4ff);
+  border-radius: var(--radius-sm, 5px);
+  text-decoration: none;
+}
+
+.optionLink:focus-visible,
+.viewButton:focus-visible {
+  outline: 2px solid var(--neon-cyan, #00d4ff);
+  outline-offset: 2px;
+}
+
+.fileMeta {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--text-secondary, #ccc);
+}
+
+.fileMeta div {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: var(--sp-2, 0.5rem);
+}
+
+.fileMeta dt {
+  color: var(--text-tertiary, #888);
+}
+
+.fileMeta dd {
+  margin: 0;
+}
+
+.hash {
+  font-family: "JetBrains Mono", "Fira Code", monospace;
+  word-break: break-all;
+}
+
+/* ── View shortcuts ── */
+
+.views {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2, 0.5rem);
+}
+
+.viewButton {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2, 0.5rem);
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 var(--sp-3, 0.75rem);
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  text-align: left;
+  color: var(--text-primary, #fff);
+  background: var(--glass-bg, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
+  border-radius: var(--radius-sm, 5px);
+  cursor: pointer;
+  word-break: keep-all;
+}
+
+.viewButton:hover:not(:disabled) {
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.2));
+}
+
+.viewButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.viewButton[aria-pressed="true"] {
+  border-color: var(--neon-cyan, #00d4ff);
+  color: var(--neon-cyan, #00d4ff);
+}
+
+.viewKey {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+
+/* Number-only view buttons while the frame is fullscreen (the shortcut row is outside it). */
+.overlayViews {
+  position: absolute;
+  right: var(--sp-3, 0.75rem);
+  bottom: var(--sp-3, 0.75rem);
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1, 0.25rem);
+}
+
+.overlayViews button {
+  min-width: 40px;
+}
+
+.credits {
+  margin: 0;
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-xs, 0.75rem);
+  line-height: 1.6;
+  color: var(--text-tertiary, #888);
+  word-break: keep-all;
+}
+
+@media (max-width: 1024px) {
+  .optionList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  /* Phones: compact 2-column cards so the viewer stays near the top; upcoming options drop their note. */
+  .option {
+    padding: var(--sp-3, 0.75rem);
+  }
+
+  .option[data-status="active"] {
+    grid-column: 1 / -1;
+  }
+
+  .option[data-status="soon"] .optionNote {
+    display: none;
+  }
+
+  .optionTitle {
+    font-size: var(--text-xs, 0.75rem);
+  }
+}
