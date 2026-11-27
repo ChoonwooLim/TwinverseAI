@@ -16,6 +16,7 @@ const MintacAtlasPage = lazy(() => import("./pages/product/MintacAtlasPage"));
 const PresetCategoryPage = lazy(() => import("./pages/product/PresetCategoryPage"));
 const PresetDetailPage = lazy(() => import("./pages/product/PresetDetailPage"));
 const SpaceViewerPage = lazy(() => import("./pages/product/SpaceViewerPage"));
+const ShipyardStreamPage = lazy(() => import("./spaces/masbate-shipyard/ShipyardStreamPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const BoardPage = lazy(() => import("./pages/community/BoardPage"));
 const PostPage = lazy(() => import("./pages/community/PostPage"));
@@ -79,6 +80,8 @@ export default function App() {
             <Route path="/product/website/mintac-atlas" element={<MintacAtlasPage />} />
             {/* The static "3d-space" segment outranks the dynamic one below, so 3D spaces open in the viewer. */}
             <Route path="/product/3d-space/:presetId" element={<SpaceViewerPage />} />
+            {/* Four segments, so it never competes with the three-segment routes around it. */}
+            <Route path="/product/3d-space/masbate-shipyard/stream" element={<ShipyardStreamPage />} />
             {/* Public page; its administrator-only media are gated inside the page and on the server. */}
             <Route path="/product/:category/:presetId" element={<PresetDetailPage />} />
             <Route path="/login" element={<LoginPage />} />

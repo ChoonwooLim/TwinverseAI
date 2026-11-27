@@ -4,11 +4,13 @@
  * Main-bundle module: imports no three.js (the scene arrives through SPACE_SCENES).
  */
 import { Component, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { SPACE_SCENES, isSceneChunkError } from "../registry";
 import styles from "../SpaceViewport.module.css";
 import local from "./ShipyardViewport.module.css";
 import { SHIPYARD_OPTIONS, SHIPYARD_OPTION_ORDER } from "./options";
 import { SHIPYARD_VIEWS } from "./views";
+import { isInternalPath } from "./streamClient";
 import { useMediaQuery } from "../useMediaQuery";
 
 const FAILURE_COPY = {
@@ -88,13 +90,20 @@ function OptionCard({ option }) {
       <p className={local.optionNote}>{option.note}</p>
       {live && (
         <div className={local.optionAction}>
-          <a
-            className={local.optionLink}
-            href={option.url}
-            {...(option.kind === "download" ? { download: "" } : { target: "_blank", rel: "noopener noreferrer" })}
-          >
-            {option.kind === "download" ? "내려받기" : "열기"}
-          </a>
+          {option.kind === "download" ? (
+            <a className={local.optionLink} href={option.url} download="">
+              내려받기
+            </a>
+          ) : isInternalPath(option.url) ? (
+            // Internal launch pages (e.g. pixel streaming) open in the same tab through the router.
+            <Link className={local.optionLink} to={option.url}>
+              열기
+            </Link>
+          ) : (
+            <a className={local.optionLink} href={option.url} target="_blank" rel="noopener noreferrer">
+              열기
+            </a>
+          )}
           {option.kind === "download" && (option.fileSize || option.sha256) && (
             <dl className={local.fileMeta}>
               {option.fileSize && (

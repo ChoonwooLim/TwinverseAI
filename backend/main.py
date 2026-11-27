@@ -16,7 +16,7 @@ from slowapi.errors import RateLimitExceeded
 from rate_limit import limiter
 import database
 from database import create_db_and_tables
-from routers import auth, admin, docs, skills, plugins, boards, comments, files, news, ps2_spawner, npc, npc_agent, admin_openclaw, admin_openclaw_console, design_md, email_reports, mintac, presets
+from routers import auth, admin, docs, skills, plugins, boards, comments, files, news, ps2_spawner, ps2_stream, npc, npc_agent, admin_openclaw, admin_openclaw_console, design_md, email_reports, mintac, presets
 from upload_paths import get_uploads_dir as _get_uploads_dir, resolve_public_upload
 
 
@@ -512,6 +512,7 @@ app.include_router(comments.router, prefix="/api/comments", tags=["comments"])
 app.include_router(files.router, prefix="/api/files", tags=["files"])
 app.include_router(news.router, prefix="/api/news", tags=["news"])
 app.include_router(ps2_spawner.router, prefix="/api/ps2", tags=["ps2-spawner"])
+app.include_router(ps2_stream.router, prefix="/api/stream", tags=["ps2-stream"])
 app.include_router(npc.router, prefix="/api/npc", tags=["npc"])
 app.include_router(npc_agent.router, prefix="/api/npc", tags=["npc-agent"])
 app.include_router(admin_openclaw.router, prefix="/api/admin/openclaw", tags=["admin-openclaw"])

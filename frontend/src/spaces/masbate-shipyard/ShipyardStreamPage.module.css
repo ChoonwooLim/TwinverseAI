@@ -1,0 +1,222 @@
+/* Masbate shipyard pixel-streaming page. Site tokens only (works in every theme). */
+
+.page {
+  min-width: 0;
+}
+
+.notes {
+  display: grid;
+  gap: var(--sp-1, 0.25rem);
+  margin: var(--sp-3, 0.75rem) 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  line-height: 1.6;
+  color: var(--text-secondary, #ccc);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.stage {
+  display: grid;
+  gap: var(--sp-3, 0.75rem);
+  max-width: 1600px;
+  min-width: 0;
+}
+
+.frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 82vh;
+  overflow: hidden;
+  background: var(--surface-sunken, #050810);
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
+  border-radius: var(--radius-md, 10px);
+}
+
+.frame[data-running="true"] {
+  border-color: var(--neon-cyan, #00d4ff);
+}
+
+.frame:fullscreen {
+  max-height: none;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+.player {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+}
+
+.panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4, 1rem);
+}
+
+.statusBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3, 0.75rem);
+  max-width: 34rem;
+  text-align: center;
+}
+
+.panelTitle {
+  margin: 0;
+  font-family: var(--font-display, "Noto Sans KR"), sans-serif;
+  font-size: var(--text-lg, 1.2rem);
+  font-weight: 700;
+  color: var(--text-primary, #fff);
+  font-variant-numeric: tabular-nums;
+}
+
+.panelText,
+.health {
+  margin: 0;
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  line-height: 1.6;
+  color: var(--text-secondary, #ccc);
+  word-break: keep-all;
+}
+
+.error {
+  margin: 0;
+  padding: var(--sp-2, 0.5rem) var(--sp-3, 0.75rem);
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  line-height: 1.6;
+  color: var(--text-primary, #fff);
+  background: color-mix(in srgb, var(--color-danger, #ef4444) 14%, transparent);
+  border: 1px solid var(--color-danger, #ef4444);
+  border-radius: var(--radius-sm, 5px);
+  word-break: keep-all;
+}
+
+.startButton,
+.exitButton,
+.toolButton {
+  min-height: 44px;
+  padding: 0 var(--sp-5, 1.25rem);
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  font-weight: 600;
+  border-radius: var(--radius-sm, 5px);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.startButton {
+  min-width: 8rem;
+  color: #07131a;
+  background: var(--neon-cyan, #00d4ff);
+  border: 0;
+}
+
+.startButton:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.startButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-2, 0.5rem);
+}
+
+.toolbar:empty {
+  display: none;
+}
+
+.toolButton {
+  color: var(--text-primary, #fff);
+  background: transparent;
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.2));
+}
+
+.toolButton:hover,
+.toolButton[aria-pressed="true"] {
+  border-color: var(--neon-cyan, #00d4ff);
+  color: var(--neon-cyan, #00d4ff);
+}
+
+.exitButton {
+  min-width: 7rem;
+  color: #fff;
+  background: var(--color-danger, #ef4444);
+  border: 0;
+}
+
+.exitButton:hover {
+  filter: brightness(1.1);
+}
+
+.startButton:focus-visible,
+.exitButton:focus-visible,
+.toolButton:focus-visible {
+  outline: 2px solid var(--neon-cyan, #00d4ff);
+  outline-offset: 2px;
+}
+
+.hint {
+  margin: 0;
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-xs, 0.75rem);
+  line-height: 1.6;
+  color: var(--text-tertiary, #888);
+  word-break: keep-all;
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--border-default, rgba(255, 255, 255, 0.1));
+  border-top-color: var(--neon-cyan, #00d4ff);
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spin 0.9s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 768px) {
+  /* A 16:9 box is too short for the start panel on phones; give it room until the player runs. */
+  .frame:not([data-running="true"]) {
+    aspect-ratio: auto;
+    min-height: 300px;
+  }
+
+  .toolbar {
+    justify-content: stretch;
+  }
+
+  .toolbar > button {
+    flex: 1 1 0;
+  }
+}
