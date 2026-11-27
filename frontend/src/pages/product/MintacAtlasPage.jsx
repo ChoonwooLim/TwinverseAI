@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ensureSession, readToken } from "../../services/session";
 import styles from "./Product.module.css";
@@ -12,6 +12,81 @@ export default function MintacAtlasPage() {
   const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState("");
   const [file, setFile] = useState(null);
+  const [fullMode, setFullMode] = useState(null);
+  const mapShell = useRef(null);
+  const mapFrame = useRef(null);
+  const fullButton = useRef(null);
+
+  const closeExpanded = useCallback(() => {
+    setFullMode(null);
+    fullButton.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const sync = () => {
+      if (mapShell.current && document.fullscreenElement === mapShell.current) setFullMode("native");
+      else setFullMode((mode) => mode === "native" ? null : mode);
+    };
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+
+  useEffect(() => {
+    if (fullMode !== "expanded") return;
+    const priorOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onEscape = (event) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        event.preventDefault();
+        closeExpanded();
+      }
+    };
+    // The protected map is same-origin, so Escape remains available while it has focus.
+    const frame = mapFrame.current;
+    let childWindow;
+    const listenInFrame = () => {
+      try {
+        childWindow?.removeEventListener("keydown", onEscape);
+        childWindow = frame?.contentWindow;
+        childWindow?.addEventListener("keydown", onEscape);
+      } catch { /* The visible exit button remains available. */ }
+    };
+    listenInFrame();
+    frame?.addEventListener("load", listenInFrame);
+    window.addEventListener("keydown", onEscape);
+    return () => {
+      document.body.style.overflow = priorOverflow;
+      window.removeEventListener("keydown", onEscape);
+      frame?.removeEventListener("load", listenInFrame);
+      try { childWindow?.removeEventListener("keydown", onEscape); } catch { /* Already detached. */ }
+    };
+  }, [fullMode, closeExpanded]);
+
+  useEffect(() => {
+    if (viewer.status !== "ready") setFullMode(null);
+  }, [viewer.status]);
+
+  const toggleFullscreen = async () => {
+    const shell = mapShell.current;
+    if (!shell) return;
+    if (fullMode === "expanded") {
+      closeExpanded();
+      return;
+    }
+    if (document.fullscreenElement === shell) {
+      try { await document.exitFullscreen(); } catch { /* Escape can exit native fullscreen. */ }
+      fullButton.current?.focus();
+      return;
+    }
+    if (shell.requestFullscreen && document.fullscreenEnabled) {
+      try {
+        await shell.requestFullscreen();
+        return;
+      } catch { /* Browsers that cannot enter fullscreen use an expanded view. */ }
+    }
+    if (mapShell.current === shell) setFullMode("expanded");
+  };
+
   const check = useCallback(async (signal) => {
     try {
       if ((await ensureSession({ minValiditySec: 30 })) !== "valid") {
@@ -96,8 +171,27 @@ export default function MintacAtlasPage() {
         {viewer.status === "unavailable" && <p role="status">지도를 불러오지 못했습니다. <button type="button" onClick={() => check()}>다시 확인</button></p>}
         {viewer.status === "waiting" && <p role="status">관리자가 승인된 지도 파일을 설치하면 열람할 수 있습니다.</p>}
         {viewer.status === "ready" && (
-          <iframe title="민탁 해상교통 3D 지도" src={VIEW} referrerPolicy="strict-origin-when-cross-origin"
-            style={{ display: "block", width: "100%", height: "min(85vh, 1000px)", minHeight: "460px", border: 0, borderRadius: "12px" }} />
+          <div ref={mapShell} style={{
+            display: "flex", flexDirection: "column", boxSizing: "border-box",
+            ...(fullMode ? { background: "#0b1523", width: "100%", height: "100%", minHeight: 0, overflow: "hidden" } : {}),
+            ...(fullMode === "expanded" ? { position: "fixed", inset: 0, zIndex: 2147483000 } : {}),
+          }}>
+            <div style={{
+              display: "flex", justifyContent: "flex-end", flexShrink: 0,
+              padding: fullMode ? "max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left))" : "0 0 8px",
+              background: fullMode ? "#0b1523" : "transparent",
+            }}>
+              <button ref={fullButton} type="button" onClick={toggleFullscreen}
+                aria-controls="mintac-map-frame" aria-expanded={fullMode !== null}
+                style={{ minHeight: 44, padding: "7px 14px", borderRadius: 8, border: "1px solid #7892b0", color: "#f2f7ff", background: "#253e58", fontWeight: 650, cursor: "pointer" }}>
+                {fullMode ? "전체화면 닫기" : "전체화면 보기"}
+              </button>
+            </div>
+            <iframe ref={mapFrame} id="mintac-map-frame" title="민탁 해상교통 3D 지도" src={VIEW} referrerPolicy="strict-origin-when-cross-origin"
+              style={{ display: "block", width: "100%", border: 0,
+                ...(fullMode ? { flex: "1 1 0", minHeight: 0 } : { height: "min(85vh, 1000px)", minHeight: 460, borderRadius: 12 }),
+              }} />
+          </div>
         )}
         {viewer.canUpload && viewer.status === "waiting" && (
           <form onSubmit={onUpload} style={{ display: "grid", gap: "0.75rem", justifyItems: "start", marginTop: "1rem" }}>
