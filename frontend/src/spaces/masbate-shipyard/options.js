@@ -14,11 +14,11 @@ export const SHIPYARD_OPTIONS = {
   desktop: {
     title: "데스크톱 실행파일 (Windows, 고화질 Unreal Engine 5.8)",
     kind: "download",
-    status: "soon",
-    url: "",
-    fileSize: "",
-    sha256: "",
-    note: "Windows 10/11 64비트 · DirectX 12 그래픽카드 권장. 압축을 풀고 실행하면 고화질로 둘러볼 수 있습니다.",
+    status: "live",
+    url: "/uploads/downloads/MasbateShipyardViewer_Win64_v1.zip",
+    fileSize: "1.65 GB (1,650,966,548 바이트)",
+    sha256: "168f7dd6b9442a5dee53329a03ffe3a0b4ad1d8af1af5727099c04502e9a7130",
+    note: "Windows 10/11 64비트 · DirectX 12 · RTX 2070급 이상(VRAM 8 GB) 권장. 압축을 모두 푼 뒤 MasbateShipyardViewer.exe를 실행하세요. 서명되지 않은 실행파일이라 SmartScreen 경고가 뜨면 '추가 정보 → 실행'을 누르세요.",
   },
   pixelStreaming: {
     title: "픽셀 스트리밍 (서버에서 고화질 실행)",
