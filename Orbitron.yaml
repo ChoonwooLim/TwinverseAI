@@ -75,6 +75,13 @@ env:
     value: "/app/uploads"
     sync: true
 
+  # ── UE 5.9 웹(Wasm/WebGPU) 빌드 호스팅 (선택) ──
+  - key: UE_WEB_DIR
+    description: "UE 웹 빌드 루트 (선택, 기본 /app/data/ue-web, 영속 볼륨 하위). /ue-web/<build>/ 로 서빙"
+    example: "/app/data/ue-web"
+    required: false
+    sync: false
+
   # ── 문서 ──
   - key: DOCS_DIR
     description: "프로젝트 문서(markdown) 경로 (Docker 이미지에 포함)"

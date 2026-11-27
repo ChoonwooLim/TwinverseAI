@@ -524,6 +524,12 @@ app.include_router(email_reports.admin_router, prefix="/api/admin/email-reports"
 app.include_router(presets.router, prefix="/api/presets", tags=["presets"])
 app.include_router(mintac.router, prefix="/api/presets/mintac", tags=["mintac"])
 
+# UE 5.9 web (Wasm/WebGPU) builds — must stay registered before the SPA catch-all below.
+from ue_web import router as ue_web_router
+
+app.include_router(ue_web_router)
+
+
 @app.get("/health")
 def health_check():
     try:
