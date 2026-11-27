@@ -140,5 +140,10 @@ def mintac_asset(name: str, request: Request, session: Session = Depends(get_ses
             data = _read_asset(z, name)
     except (BadZipFile, KeyError, RuntimeError, ValueError, OSError, EOFError, NotImplementedError):
         raise HTTPException(404, "Atlas unavailable", headers=_HEADERS)
+    # Only the authenticated HTML document needs a Referer for browser basemap requests.
+    # Send the TwinverseAI origin cross-site, never the member route or its credentials.
+    asset_headers = {**_HEADERS, "Content-Length": str(len(data))}
+    if name == "index.html":
+        asset_headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return Response(content=data if request.method == "GET" else b"", media_type=_ASSETS[name][2],
-                    headers={**_HEADERS, "Content-Length": str(len(data))})
+                    headers=asset_headers)

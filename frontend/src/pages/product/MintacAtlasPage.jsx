@@ -96,7 +96,7 @@ export default function MintacAtlasPage() {
         {viewer.status === "unavailable" && <p role="status">지도를 불러오지 못했습니다. <button type="button" onClick={() => check()}>다시 확인</button></p>}
         {viewer.status === "waiting" && <p role="status">관리자가 승인된 지도 파일을 설치하면 열람할 수 있습니다.</p>}
         {viewer.status === "ready" && (
-          <iframe title="민탁 해상교통 3D 지도" src={VIEW} referrerPolicy="no-referrer"
+          <iframe title="민탁 해상교통 3D 지도" src={VIEW} referrerPolicy="strict-origin-when-cross-origin"
             style={{ display: "block", width: "100%", height: "min(85vh, 1000px)", minHeight: "460px", border: 0, borderRadius: "12px" }} />
         )}
         {viewer.canUpload && viewer.status === "waiting" && (
