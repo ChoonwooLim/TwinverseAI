@@ -6,27 +6,74 @@ import styles from "./Product.module.css";
 function PresetCard({ item, slug }) {
   const hasTags = Array.isArray(item.tags) && item.tags.length > 0;
   const hasMeta = Boolean(item.tool || item.source || item.updatedAt);
-  const detailPath = item.detail ? `/product/${slug}/${item.id}` : null;
+  const isCharacterModel = Boolean(item.model?.file);
+  const modelPath = isCharacterModel ? `/product/${slug}/${item.id}` : null;
+  const detailPath = !isCharacterModel && item.detail ? `/product/${slug}/${item.id}` : null;
+  const titleLinkPath = modelPath || detailPath;
+  const cardAccent = item.model?.accent;
+  const profile = item.character;
 
   return (
-    <li className={styles.presetCard}>
-      {item.thumbnail && (
-        <img
-          className={styles.thumb}
-          src={item.thumbnail}
-          alt={`${item.name} 미리보기`}
-          loading="lazy"
-          decoding="async"
-        />
+    <li
+      className={`${styles.presetCard} ${isCharacterModel ? styles.characterCard : ""}`}
+      style={cardAccent ? { "--card-accent": cardAccent } : undefined}
+    >
+      {isCharacterModel ? (
+        <Link
+          to={modelPath}
+          className={styles.characterMediaLink}
+          aria-label={`${item.name} 3D 캐릭터 뷰어 열기`}
+        >
+          {item.thumbnail ? (
+            <img
+              className={styles.characterThumb}
+              src={item.thumbnail}
+              alt={`${item.name} 미리보기`}
+              loading="lazy"
+              decoding="async"
+            />
+          ) : (
+            <div className={styles.characterFallback} aria-hidden="true">
+              <span className={styles.characterHalo} />
+              <span className={styles.characterInitial}>{(item.name || "?").trim().charAt(0)}</span>
+            </div>
+          )}
+          <div className={styles.characterMediaBadges} aria-hidden="true">
+            {profile?.gateColorName && (
+              <span className={styles.characterGateBadge}>
+                <span className={styles.characterGateDot} />
+                <span>{profile.gateColorName}</span>
+              </span>
+            )}
+            <span className={styles.characterLiveBadge}>3D</span>
+          </div>
+        </Link>
+      ) : (
+        item.thumbnail && (
+          <img
+            className={styles.thumb}
+            src={item.thumbnail}
+            alt={`${item.name} 미리보기`}
+            loading="lazy"
+            decoding="async"
+          />
+        )
       )}
       <div className={styles.presetBody}>
-        <h3 className={styles.presetName}>
-          {detailPath ? (
-            <Link to={detailPath} className={styles.presetLink}>{item.name}</Link>
-          ) : (
-            item.name
+        <div className={styles.presetHead}>
+          <h3 className={styles.presetName}>
+            {titleLinkPath ? (
+              <Link to={titleLinkPath} className={styles.presetLink}>{item.name}</Link>
+            ) : (
+              item.name
+            )}
+          </h3>
+          {isCharacterModel && (profile?.region || profile?.gate) && (
+            <p className={styles.characterRole}>
+              {[profile.region, profile.gate].filter(Boolean).join(" · ")}
+            </p>
           )}
-        </h3>
+        </div>
         <p className={styles.presetSummary}>{item.summary}</p>
 
         {hasMeta && (
@@ -76,6 +123,12 @@ function PresetCard({ item, slug }) {
         {item.scene && (
           <Link to={`/product/${slug}/${item.id}`} className={styles.openLink}>
             3D 공간 열기
+          </Link>
+        )}
+
+        {modelPath && (
+          <Link to={modelPath} className={`${styles.openLink} ${styles.characterOpenLink}`}>
+            3D로 살펴보기
           </Link>
         )}
 

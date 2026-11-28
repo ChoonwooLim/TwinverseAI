@@ -1,0 +1,376 @@
+/* ═══════════════════════════════════════════════
+   Character Viewer Page — Showroom Split Layout
+   ═══════════════════════════════════════════════ */
+
+.page {
+  --char-accent: #00d4ff;
+  max-width: none;
+  min-width: 0;
+  width: 100%;
+}
+
+.page :is(a, button):focus-visible {
+  outline: 2px solid var(--neon-cyan, #00d4ff);
+  outline-offset: 3px;
+}
+
+/* ── Top Navigation Bar ── */
+
+.topBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3, 0.75rem);
+  padding-bottom: var(--sp-4, 1rem);
+  margin-bottom: var(--sp-6, 1.5rem);
+  border-bottom: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0 0.9rem 0 0.7rem;
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  font-weight: 500;
+  color: var(--text-primary, #ffffff);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
+  border-radius: 100px;
+  text-decoration: none;
+}
+
+.backLink:hover {
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.22));
+  color: var(--neon-cyan, #00d4ff);
+}
+
+.overline {
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 600;
+  letter-spacing: var(--tracking-mega, 0.15em);
+  text-transform: uppercase;
+  color: var(--text-tertiary, #888888);
+}
+
+/* ── Split Grid: Viewport Left + Info Panel Right ── */
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-5, 1.25rem);
+  align-items: start;
+  min-width: 0;
+}
+
+.viewportCol {
+  min-width: 0;
+}
+
+/* ── Right Info Panel ── */
+
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5, 1.25rem);
+  min-width: 0;
+  padding: var(--sp-6, 1.5rem);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--char-accent) 9%, rgba(255, 255, 255, 0.04)) 0%, rgba(255, 255, 255, 0.025) 40%);
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
+  border-radius: var(--radius-lg, 15px);
+  overflow: hidden;
+}
+
+.panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--char-accent), transparent);
+  opacity: 0.85;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2, 0.5rem);
+  min-width: 0;
+}
+
+.colorChip {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.45rem;
+  padding: 0.22rem 0.7rem;
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--char-accent) 50%, #ffffff);
+  background: color-mix(in srgb, var(--char-accent) 16%, rgba(255, 255, 255, 0.03));
+  border: 1px solid color-mix(in srgb, var(--char-accent) 44%, rgba(255, 255, 255, 0.1));
+  border-radius: 100px;
+}
+
+.colorDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--char-accent);
+  box-shadow: 0 0 10px var(--char-accent);
+  flex-shrink: 0;
+}
+
+.name {
+  font-family: var(--font-display, "Noto Sans KR"), sans-serif;
+  font-size: clamp(1.65rem, 2.6vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary, #ffffff);
+  margin: var(--sp-1, 0.25rem) 0 0;
+  word-break: keep-all;
+}
+
+.roleLine {
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  font-weight: 500;
+  color: var(--text-secondary, #cccccc);
+  margin: 0;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.summary {
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  color: var(--text-secondary, #cccccc);
+  line-height: 1.65;
+  margin: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* ── Motion Controls Section ── */
+
+.motionBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3, 0.75rem);
+  padding-top: var(--sp-4, 1rem);
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.blockHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2, 0.5rem);
+}
+
+.blockTitle {
+  font-family: var(--font-display, "Noto Sans KR"), sans-serif;
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #888888);
+  margin: 0;
+}
+
+.blockHint {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--text-tertiary, #888888);
+}
+
+.motionGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2, 0.5rem);
+}
+
+.motionButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 var(--sp-3, 0.75rem);
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  font-weight: 600;
+  color: var(--text-secondary, #cccccc);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
+  border-radius: var(--radius-sm, 6px);
+  cursor: pointer;
+}
+
+.motionButton:hover:not(:disabled) {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: color-mix(in srgb, var(--char-accent) 45%, rgba(255, 255, 255, 0.2));
+}
+
+.motionButton[aria-pressed="true"] {
+  color: #ffffff;
+  background: color-mix(in srgb, var(--char-accent) 30%, rgba(15, 20, 42, 0.92));
+  border-color: color-mix(in srgb, var(--char-accent) 82%, #ffffff);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--char-accent) 28%, transparent);
+}
+
+.motionButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── Profile Details ── */
+
+.profileList {
+  display: grid;
+  gap: var(--sp-3, 0.75rem);
+  margin: 0;
+  padding-top: var(--sp-4, 1rem);
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.profileRow {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.profileRow dt {
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 600;
+  color: var(--text-tertiary, #888888);
+}
+
+.profileRow dd {
+  margin: 0;
+  font-size: var(--text-sm, 0.85rem);
+  line-height: 1.6;
+  color: var(--text-primary, #ffffff);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* ── Tags ── */
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2, 0.5rem);
+  list-style: none;
+  padding: var(--sp-4, 1rem) 0 0;
+  margin: 0;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.tag {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--text-secondary, #cccccc);
+  padding: 0.18rem 0.6rem;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
+  border-radius: 100px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* ── Other Guides Quick Switcher ── */
+
+.rosterSection {
+  margin-top: var(--sp-8, 2rem);
+  padding-top: var(--sp-6, 1.5rem);
+  border-top: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
+}
+
+.rosterTitle {
+  font-family: var(--font-display, "Noto Sans KR"), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  font-weight: 700;
+  color: var(--text-secondary, #cccccc);
+  margin: 0 0 var(--sp-3, 0.75rem);
+}
+
+.rosterList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2, 0.5rem);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.rosterLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0 0.9rem;
+  font-size: var(--text-sm, 0.85rem);
+  font-weight: 500;
+  color: var(--text-secondary, #cccccc);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
+  border-radius: 100px;
+  text-decoration: none;
+}
+
+.rosterLink:hover {
+  color: #ffffff;
+  border-color: color-mix(in srgb, var(--item-accent, #00d4ff) 55%, rgba(255, 255, 255, 0.2));
+}
+
+.rosterLink[aria-current="page"] {
+  color: #ffffff;
+  background: color-mix(in srgb, var(--item-accent, #00d4ff) 20%, rgba(15, 20, 42, 0.9));
+  border-color: color-mix(in srgb, var(--item-accent, #00d4ff) 75%, #ffffff);
+}
+
+.rosterDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--item-accent, #00d4ff);
+  flex-shrink: 0;
+}
+
+.rosterMeta {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--text-tertiary, #888888);
+}
+
+/* ── Desktop Split Breakpoint ── */
+
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(276px, 324px);
+    gap: var(--sp-6, 1.5rem);
+  }
+}
+
+@media (max-width: 480px) {
+  .panel {
+    padding: var(--sp-4, 1rem);
+  }
+
+  .topBar {
+    margin-bottom: var(--sp-4, 1rem);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .backLink,
+  .motionButton,
+  .rosterLink {
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  }
+}
