@@ -313,7 +313,7 @@ function StreamSession() {
         </div>
 
         <p className={styles.hint}>
-          클릭 후 W A S D 이동 · Q/E 내려가기/올라가기 · Shift 빠르게 · 1~8 시점 · 마우스 드래그 회전 · 휠 확대
+          클릭 후 W A S D 이동 · Q/E 내려가기/올라가기 · Shift 빠르게 · 1~8 시점 · V 3인칭 아바타(비행: 공중 Space) · Enter 채팅(한/영: Shift+Space) · H 도움말
         </p>
       </section>
 

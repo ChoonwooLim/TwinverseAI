@@ -236,7 +236,14 @@ async def stream_health(request: Request):
 @router.post("/{app}/spawn")
 @limiter.limit("3/minute")
 async def stream_spawn(request: Request, app: str, user: User = Depends(stream_user)):
-    return await _session_call(user, app, "POST", "/api/ps2/svc/spawn", json={"app": app}, with_name=True)
+    return await _session_call(
+        user,
+        app,
+        "POST",
+        "/api/ps2/svc/spawn",
+        json={"app": app, "user_name": _display_name(user)},
+        with_name=True,
+    )
 
 
 @router.get("/{app}/status/{session_id}")
