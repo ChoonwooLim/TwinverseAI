@@ -14,6 +14,8 @@ import { Sky } from "three/addons/objects/Sky.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import modelUrl from "./assets/shipyard_web.glb?url";
 import { SHIPYARD_VIEWS, blenderToThree, verticalFovFromLens } from "./views";
+import { CONTROL_ROOM_VIEW } from "./digitalTwinData";
+import { createShipyardDigitalTwin } from "./shipyardDigitalTwin";
 
 const SUN_ELEVATION = 52;
 const SUN_AZIMUTH = 140;
@@ -353,6 +355,7 @@ export function mount(container, callbacks = {}) {
       );
   };
   let seaMesh = null;
+  const digitalTwin = createShipyardDigitalTwin(scene, renderer);
 
   // ── State ──
   const yardBox = new THREE.Box3();
@@ -469,6 +472,7 @@ export function mount(container, callbacks = {}) {
     seaUniforms.uTime.value = t;
     sky.position.copy(camera.position);
     renderer.render(scene, camera);
+    digitalTwin.tick(t, camera);
   }
 
   function updateLoop() {
@@ -695,8 +699,37 @@ export function mount(container, callbacks = {}) {
     },
   );
 
+  function glideToPose(pos, target, lens = 28) {
+    controls.maxPolarAngle = Math.max(DEFAULT_MAX_POLAR, polarOf(pos, target) + 0.02);
+    glide = {
+      t: 0,
+      fromPos: camera.position.clone(),
+      fromTarget: controls.target.clone(),
+      fromLens: currentLens,
+      toPos: pos.clone(),
+      toTarget: target.clone(),
+      toLens: lens,
+    };
+  }
+
   return {
     goToView: (id) => goToView(id),
+    enterControlRoom: () => {
+      const pos = new THREE.Vector3(...blenderToThree(CONTROL_ROOM_VIEW.pos));
+      const target = new THREE.Vector3(...blenderToThree(CONTROL_ROOM_VIEW.target));
+      glideToPose(pos, target, CONTROL_ROOM_VIEW.lens);
+    },
+    focusCamera: (camId) => {
+      const pose = digitalTwin.getCameraWorldPose(camId);
+      if (pose) glideToPose(pose.pos, pose.target, pose.lens);
+    },
+    focusSensor: (sensorId) => {
+      const pose = digitalTwin.getSensorWorldPose(sensorId);
+      if (pose) glideToPose(pose.pos, pose.target, pose.lens);
+    },
+    setCctvConfig: (cfg) => digitalTwin.setConfig(cfg),
+    attachMonitorCanvas: (el) => digitalTwin.attachMonitorCanvas(el),
+    setOverlaysVisible: (v) => digitalTwin.setOverlaysVisible(v),
     focus: () => canvas.focus({ preventScroll: true }),
     get activeView() {
       return activeView;
@@ -726,6 +759,7 @@ export function mount(container, callbacks = {}) {
         if (o.geometry) o.geometry.dispose();
         if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(disposeMaterial);
       });
+      digitalTwin.dispose();
       disposeMaterial(seaMaterial);
       waterNormal.dispose();
       envTarget.dispose();

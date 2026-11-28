@@ -10,6 +10,8 @@ import styles from "../SpaceViewport.module.css";
 import local from "./ShipyardViewport.module.css";
 import { SHIPYARD_OPTIONS, SHIPYARD_OPTION_ORDER } from "./options";
 import { SHIPYARD_VIEWS } from "./views";
+import { DIGITAL_TWIN_SCENARIOS, computeLiveTelemetry } from "./digitalTwinData";
+import { CctvMonitorOverlay, ScadaControlPanel } from "./DigitalTwinOverlay";
 import { isInternalPath } from "./streamClient";
 import { useMediaQuery } from "../useMediaQuery";
 
@@ -150,6 +152,56 @@ export default function ShipyardViewport({ sceneKey, title, poster }) {
   const [fullscreen, setFullscreen] = useState(false);
   const coarsePointer = useMediaQuery("(pointer: coarse)");
 
+  // Digital Twin CCTV & IoT SCADA state
+  const [cctvOpen, setCctvOpen] = useState(true);
+  const [cctvMode, setCctvMode] = useState("pip");
+  const [activeCamId, setActiveCamId] = useState("cam1");
+  const [cctvFilter, setCctvFilter] = useState("color");
+  const [ptz, setPtz] = useState({ pan: 0, tilt: 0, zoom: 1.0 });
+  const [patrol, setPatrol] = useState(false);
+  const [scenarioId, setScenarioId] = useState("normal");
+  const [telemetry, setTelemetry] = useState(() => computeLiveTelemetry(0, "normal"));
+
+  useEffect(() => {
+    const startMs = Date.now();
+    const refresh = () => setTelemetry(computeLiveTelemetry((Date.now() - startMs) / 1000, scenarioId));
+    refresh();
+    const timer = window.setInterval(refresh, 1000);
+    return () => window.clearInterval(timer);
+  }, [scenarioId]);
+
+  const handleSelectScenario = useCallback((nextId) => {
+    setScenarioId(nextId);
+    const sc = DIGITAL_TWIN_SCENARIOS[nextId];
+    if (sc?.camId) {
+      setActiveCamId(sc.camId);
+      setCctvOpen(true);
+      setPtz({ pan: 0, tilt: 0, zoom: 1.4 });
+      setPatrol(false);
+      if (nextId === "fire") setCctvFilter("thermal");
+      else setCctvFilter("color");
+    } else {
+      setCctvFilter("color");
+      setPtz({ pan: 0, tilt: 0, zoom: 1.0 });
+    }
+    if (sc?.sensorId) {
+      apiRef.current?.focusSensor?.(sc.sensorId);
+    }
+  }, []);
+
+  const handleSelectSensor = useCallback((sensor) => {
+    apiRef.current?.focusSensor?.(sensor.id);
+    if (sensor.camId) {
+      setActiveCamId(sensor.camId);
+      setCctvOpen(true);
+      setPtz({ pan: 0, tilt: 0, zoom: 1.2 });
+    }
+  }, []);
+
+  const handleEnterControlRoom = useCallback(() => {
+    apiRef.current?.enterControlRoom?.();
+  }, []);
+
   const status = !supported ? "unsupported" : failure ? "failed" : ready ? "ready" : "loading";
   const failureCopy = !supported ? FAILURE_COPY.webgl : failure ? FAILURE_COPY[failure] : null;
 
@@ -211,7 +263,7 @@ export default function ShipyardViewport({ sceneKey, title, poster }) {
               <strong className={local.optionTitle}>Three.js 웹 뷰어 (가벼움, 모바일 가능)</strong>
               <span className={local.status} data-status="active">지금 보는 중</span>
             </div>
-            <p className={local.optionNote}>설치 없이 브라우저에서 바로 둘러봅니다. 모델 약 7 MB, 휴대폰에서도 열립니다.</p>
+            <p className={local.optionNote}>설치 없이 브라우저에서 바로 둘러봅니다. 8채널 실시간 현장 CCTV · 12개 IoT 센서 · 3D 통합 상황실 포함.</p>
           </li>
           {SHIPYARD_OPTION_ORDER.map((key) => (
             <OptionCard key={key} option={SHIPYARD_OPTIONS[key]} />
@@ -278,15 +330,50 @@ export default function ShipyardViewport({ sceneKey, title, poster }) {
 
         {status === "ready" && (
           <div className={styles.topBar} data-ui>
-            <span className={styles.badge}>개념 모델 · 실측·설계 아님</span>
-            {canFullscreen && (
-              <div className={styles.toolbar}>
+            <span className={styles.badge}>디지털 트윈 · 8 CCTV · 12 IoT 센서</span>
+            <div className={styles.toolbar}>
+              <button
+                type="button"
+                className={styles.toolButton}
+                aria-pressed={cctvOpen}
+                onClick={() => setCctvOpen((v) => !v)}
+              >
+                {cctvOpen ? "📹 CCTV 모니터 끄기" : "📹 CCTV 모니터"}
+              </button>
+              <button
+                type="button"
+                className={styles.toolButton}
+                onClick={handleEnterControlRoom}
+              >
+                🏢 3D 상황실
+              </button>
+              {canFullscreen && (
                 <button type="button" className={styles.toolButton} aria-pressed={fullscreen} onClick={toggleFullscreen}>
                   {fullscreen ? "전체 화면 종료" : "전체 화면"}
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
+        )}
+
+        {status === "ready" && (
+          <CctvMonitorOverlay
+            apiRef={apiRef}
+            open={cctvOpen}
+            mode={cctvMode}
+            setMode={setCctvMode}
+            activeCamId={activeCamId}
+            setActiveCamId={setActiveCamId}
+            filter={cctvFilter}
+            setFilter={setCctvFilter}
+            ptz={ptz}
+            setPtz={setPtz}
+            patrol={patrol}
+            setPatrol={setPatrol}
+            scenarioId={scenarioId}
+            telemetry={telemetry}
+            onClose={() => setCctvOpen(false)}
+          />
         )}
 
         {status === "ready" && fullscreen && (
@@ -331,6 +418,16 @@ export default function ShipyardViewport({ sceneKey, title, poster }) {
           </button>
         ))}
       </div>
+
+      <ScadaControlPanel
+        ready={status === "ready"}
+        telemetry={telemetry}
+        scenarioId={scenarioId}
+        onSelectScenario={handleSelectScenario}
+        onSelectSensor={handleSelectSensor}
+        onEnterControlRoom={handleEnterControlRoom}
+        onOpenCctv={() => setCctvOpen(true)}
+      />
 
       <p className={local.credits}>
         텍스처 CC0 (Poly Haven) · 기본 배치는 3dassets.dev 데모 에셋 참고, 지오메트리는 자체 Blender 모델
