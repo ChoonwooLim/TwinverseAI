@@ -8,6 +8,7 @@ import OpenClawConsoleSession from "./OpenClawConsoleSession";
 import RouteErrorBoundary from "../RouteErrorBoundary";
 import PageMetadata from "./PageMetadata";
 import { isOpenClawPath } from "./openClawNavigation";
+import { routeBoundaryKey } from "../../characters/characterShowroomLogic";
 import styles from "./MainLayout.module.css";
 
 function getSidebarSection(pathname) {
@@ -34,7 +35,7 @@ export default function MainLayout() {
         {sidebarSection && <Sidebar section={sidebarSection} />}
         <main className={`${styles.content} ${!sidebarSection ? styles.full : ""}`}>
           <OpenClawConsoleSession />
-          <RouteErrorBoundary key={location.pathname}>
+          <RouteErrorBoundary key={routeBoundaryKey(location.pathname)}>
             <Suspense fallback={<div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "40vh", color: "var(--text-secondary)" }}>로딩 중...</div>}>
               <Outlet />
             </Suspense>

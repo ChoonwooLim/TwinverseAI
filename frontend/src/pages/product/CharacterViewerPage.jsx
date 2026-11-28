@@ -25,7 +25,9 @@ import {
 import CharacterStreamStage from "../../characters/CharacterStreamStage";
 import AnimationBrowser from "../../characters/AnimationBrowser";
 import CharacterSourceCard from "../../characters/CharacterSourceCard";
+import { KEEP_SCROLL_STATE_KEY } from "../../components/layout/ScrollToHash";
 import {
+  FRONT_ORBIT_COMMAND,
   HIDDEN_TAB_TIMEOUT_MS,
   MSG_STREAM_ENDED,
   MSG_STREAM_FALLBACK_ERROR,
@@ -379,7 +381,9 @@ function CharacterShowroom({ preset, category }) {
   const handleSelectCharacter = useCallback(
     (targetItem) => {
       if (!targetItem || targetItem.id === preset.id) return;
-      navigate(`/product/${CATEGORY_SLUG}/${targetItem.id}`);
+      navigate(`/product/${CATEGORY_SLUG}/${targetItem.id}`, {
+        state: { [KEEP_SCROLL_STATE_KEY]: true },
+      });
     },
     [navigate, preset.id],
   );
@@ -387,6 +391,12 @@ function CharacterShowroom({ preset, category }) {
   const handleToggleView = useCallback((view) => {
     dispatch({ type: "SET_VIEW", view });
     streamApiRef.current?.send({ type: "showroom_view", view });
+  }, []);
+
+  const handleResetFront = useCallback(() => {
+    dispatch({ type: "SET_AUTOROTATE", on: false });
+    streamApiRef.current?.send({ type: "showroom_autorotate", on: false });
+    streamApiRef.current?.send(FRONT_ORBIT_COMMAND);
   }, []);
 
   const handleToggleAutoRotate = useCallback((on) => {
@@ -436,6 +446,7 @@ function CharacterShowroom({ preset, category }) {
             onEnd={handleEndStream}
             onDismissToIdle={handleCancelOrDismiss}
             onToggleView={handleToggleView}
+            onResetFront={handleResetFront}
             onToggleAutoRotate={handleToggleAutoRotate}
             onClearBanner={() => dispatch({ type: "CLEAR_BANNER" })}
             onWebRtcConnected={() => dispatch({ type: "WEBRTC_CONNECTED" })}
@@ -511,7 +522,6 @@ function CharacterShowroom({ preset, category }) {
             activeAnimationId={state.activeAnimationId}
             paused={state.paused}
             rate={state.rate}
-            reducedMotion={reducedMotion}
             onSelectAnimation={handleSelectAnimation}
             onTogglePause={handleTogglePause}
             onChangeRate={handleChangeRate}

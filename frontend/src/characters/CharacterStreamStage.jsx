@@ -3,7 +3,7 @@
  * Uses `@epicgames-ps/lib-pixelstreamingfrontend-ue5.7` directly (not an iframe) so the page can
  * exchange `showroom_*` UI interactions and responses with Unreal Engine.
  */
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Config, PixelStreaming } from "@epicgames-ps/lib-pixelstreamingfrontend-ue5.7";
 import { useMediaQuery } from "../spaces/useMediaQuery";
@@ -13,7 +13,10 @@ import {
   MSG_STREAM_FALLBACK_ERROR,
   MSG_STREAM_IDLE_ENDED,
   PREPARE_STAGES,
+  RESIZE_DEBOUNCE_MS,
+  computeStreamResolution,
   describePrepareStage,
+  findAnimationById,
 } from "./characterShowroomLogic";
 import styles from "./CharacterStreamStage.module.css";
 
@@ -49,6 +52,7 @@ export default function CharacterStreamStage({
   onEnd,
   onDismissToIdle,
   onToggleView,
+  onResetFront,
   onToggleAutoRotate,
   onClearBanner,
   onWebRtcConnected,
@@ -73,6 +77,10 @@ export default function CharacterStreamStage({
   const profile = preset.character ?? {};
   const accent = preset.showroom?.accent || "#00d4ff";
   const initialChar = (preset.name || "?").trim().charAt(0);
+  const activeAnimation = useMemo(
+    () => findAnimationById(state.catalog, state.activeAnimationId),
+    [state.catalog, state.activeAnimationId],
+  );
 
   useEffect(() => {
     callbacksRef.current = {
@@ -137,7 +145,8 @@ export default function CharacterStreamStage({
         KeyboardInput: false,
         SuppressBrowserKeys: false,
         WaitForStreamer: true,
-        MatchViewportRes: true,
+        // Managed explicitly via computeStreamResolution (DPR + min 720 short side + max 1920 long side).
+        MatchViewportRes: false,
         TimeoutIfIdle: true,
       },
     });
@@ -147,6 +156,41 @@ export default function CharacterStreamStage({
 
     let disposed = false;
     let helloFallbackTimer = null;
+    let resRetryTimer = null;
+    let resizeTimer = null;
+    let lastSentRes = null;
+
+    const sendResolution = (force = false) => {
+      if (disposed || !psRef.current || !host) return;
+      const rect = host.getBoundingClientRect();
+      const target = computeStreamResolution(
+        rect.width || host.clientWidth,
+        rect.height || host.clientHeight,
+        typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1,
+      );
+      if (!target) return;
+      if (!force && lastSentRes && lastSentRes.width === target.width && lastSentRes.height === target.height) {
+        return;
+      }
+      try {
+        const sent = stream.emitCommand({
+          "Resolution.Width": target.width,
+          "Resolution.Height": target.height,
+        });
+        if (sent) {
+          lastSentRes = target;
+        }
+      } catch {
+        // Video / data channel not ready yet; retried on video ready or next resize.
+      }
+    };
+
+    const scheduleResolutionSync = () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (!disposed) sendResolution(false);
+      }, RESIZE_DEBOUNCE_MS);
+    };
 
     const sendHandshake = () => {
       if (disposed || !psRef.current) return;
@@ -173,12 +217,18 @@ export default function CharacterStreamStage({
     const handleDataChannelOpen = () => {
       if (disposed) return;
       sendHandshake();
+      sendResolution(true);
     };
 
     const handleVideoReady = () => {
       if (disposed) return;
       callbacksRef.current.onVideoReady?.();
       if (!helloSentRef.current) sendHandshake();
+      sendResolution(true);
+      if (resRetryTimer) clearTimeout(resRetryTimer);
+      resRetryTimer = setTimeout(() => {
+        if (!disposed) sendResolution(false);
+      }, 600);
       if (helloFallbackTimer) clearTimeout(helloFallbackTimer);
       helloFallbackTimer = setTimeout(() => {
         if (!disposed && !receivedUeDataRef.current) {
@@ -229,25 +279,20 @@ export default function CharacterStreamStage({
     stream.addEventListener("webRtcDisconnected", handleDisconnected);
     stream.addEventListener("webRtcFailed", handleFailed);
 
-    // Trigger viewport resolution sync when the stage container resizes.
-    let resizeTimer = null;
-    const notifyResize = () => {
-      if (resizeTimer) clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        if (!disposed) window.dispatchEvent(new Event("resize"));
-      }, 180);
-    };
     let observer = null;
     if (typeof ResizeObserver !== "undefined") {
-      observer = new ResizeObserver(notifyResize);
+      observer = new ResizeObserver(scheduleResolutionSync);
       observer.observe(host);
     }
+    window.addEventListener("resize", scheduleResolutionSync);
 
     return () => {
       disposed = true;
       if (helloFallbackTimer) clearTimeout(helloFallbackTimer);
+      if (resRetryTimer) clearTimeout(resRetryTimer);
       if (resizeTimer) clearTimeout(resizeTimer);
       observer?.disconnect();
+      window.removeEventListener("resize", scheduleResolutionSync);
       try {
         stream.removeResponseEventListener("showroom");
       } catch {
@@ -478,61 +523,15 @@ export default function CharacterStreamStage({
         </div>
       )}
 
-      {/* 4. Playing: Floating minimal HUD + switching bar + autoplay prompt + transient hint */}
+      {/* 4. Playing: Minimal top-left live indicator + compact translucent bottom control bar */}
       {isPlaying && (
         <>
-          <div className={styles.topHud}>
-            <span className={styles.liveBadge}>
-              <span className={styles.livePulse} aria-hidden="true" />
-              <span>실시간 · {preset.name}</span>
-            </span>
+          <span className={styles.topLivePill}>
+            <span className={styles.livePulse} aria-hidden="true" />
+            <span>실시간</span>
+          </span>
 
-            <div className={styles.hudGroup}>
-              <div className={styles.segmented} role="group" aria-label="카메라 시점 전환">
-                <button
-                  type="button"
-                  className={styles.segButton}
-                  aria-pressed={state.view === "full"}
-                  onClick={() => onToggleView("full")}
-                >
-                  전신
-                </button>
-                <button
-                  type="button"
-                  className={styles.segButton}
-                  aria-pressed={state.view === "face"}
-                  onClick={() => onToggleView("face")}
-                >
-                  얼굴
-                </button>
-              </div>
-
-              <button
-                type="button"
-                className={styles.hudButton}
-                aria-pressed={state.autorotate}
-                onClick={() => onToggleAutoRotate(!state.autorotate)}
-                title={reducedMotion ? "동작 줄이기 설정이 켜져 있어 기본 꺼짐 상태입니다" : undefined}
-              >
-                {state.autorotate ? "자동 회전 중" : "자동 회전"}
-              </button>
-
-              <button
-                type="button"
-                className={styles.hudButton}
-                aria-pressed={fullscreen}
-                onClick={toggleFullscreen}
-              >
-                {fullscreen ? "전체 화면 종료" : "전체 화면"}
-              </button>
-
-              <button type="button" className={styles.endButton} onClick={onEnd}>
-                종료
-              </button>
-            </div>
-          </div>
-
-          {/* 5. Character switching subtle loading bar over live video */}
+          {/* 5. Character switching subtle loading bar */}
           {state.characterSwitching && (
             <div className={styles.switchBar} role="status" aria-live="polite">
               <div className={styles.switchTrack} aria-hidden="true">
@@ -569,11 +568,80 @@ export default function CharacterStreamStage({
             </div>
           )}
 
-          {hintVisible && !state.playbackRejected && (
+          {hintVisible && !state.playbackRejected && !state.characterSwitching && (
             <p className={styles.hintBar} aria-live="polite">
               {coarsePointer ? "한 손가락으로 회전 · 두 손가락으로 확대" : "드래그로 회전 · 휠로 확대"}
             </p>
           )}
+
+          <div className={styles.bottomHud}>
+            <div className={styles.bottomLeft}>
+              {activeAnimation && (
+                <div className={styles.nowPlaying} title={activeAnimation.name}>
+                  <span
+                    className={styles.nowPlayingDot}
+                    data-paused={state.paused ? "true" : undefined}
+                    aria-hidden="true"
+                  />
+                  <span className={styles.nowPlayingGroup}>{activeAnimation.groupLabel}</span>
+                  <span className={styles.nowPlayingName}>{activeAnimation.displayName}</span>
+                </div>
+              )}
+            </div>
+
+            <div className={styles.hudGroup}>
+              <div className={styles.segmented} role="group" aria-label="카메라 시점 전환">
+                <button
+                  type="button"
+                  className={styles.segButton}
+                  aria-pressed={state.view === "full"}
+                  onClick={() => onToggleView("full")}
+                >
+                  전신
+                </button>
+                <button
+                  type="button"
+                  className={styles.segButton}
+                  aria-pressed={state.view === "face"}
+                  onClick={() => onToggleView("face")}
+                >
+                  얼굴
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className={styles.hudButton}
+                onClick={onResetFront}
+                title="카메라를 정면으로 맞추고 자동 회전을 멈춥니다"
+              >
+                정면
+              </button>
+
+              <button
+                type="button"
+                className={styles.hudButton}
+                aria-pressed={state.autorotate}
+                onClick={() => onToggleAutoRotate(!state.autorotate)}
+                title={reducedMotion ? "동작 줄이기 설정이 켜져 있어 기본 꺼짐 상태입니다" : undefined}
+              >
+                {state.autorotate ? "자동 회전 중" : "자동 회전"}
+              </button>
+
+              <button
+                type="button"
+                className={styles.hudButton}
+                aria-pressed={fullscreen}
+                onClick={toggleFullscreen}
+              >
+                {fullscreen ? "전체 종료" : "전체 화면"}
+              </button>
+
+              <button type="button" className={styles.endButton} onClick={onEnd}>
+                종료
+              </button>
+            </div>
+          </div>
         </>
       )}
 

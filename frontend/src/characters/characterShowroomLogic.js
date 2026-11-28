@@ -6,6 +6,10 @@
 export const SHOWROOM_APP = "mhshowroom";
 export const SPEED_OPTIONS = Object.freeze([0.5, 1, 1.5]);
 export const HIDDEN_TAB_TIMEOUT_MS = 180_000; // 3분 이상 백그라운드 유지 시 안내
+export const STREAM_MIN_SHORT_SIDE = 720;
+export const STREAM_MAX_LONG_SIDE = 1920;
+export const RESIZE_DEBOUNCE_MS = 300;
+export const FRONT_ORBIT_COMMAND = Object.freeze({ type: "showroom_orbit", yaw: 0, pitch: 0 });
 
 export const MSG_STREAM_FALLBACK_ERROR = "실시간 연결 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.";
 export const MSG_STREAM_FULL = "지금은 동시 접속 인원(최대 3명)이 모두 사용 중입니다. 잠시 후 다시 시도해 주세요.";
@@ -58,6 +62,85 @@ export function resolveCharacterRoute(preset) {
     return "detail";
   }
   return "not-found";
+}
+
+const CHARACTER_SHOWROOM_PATH_RE = /^\/product\/character\/[^/]+\/?$/;
+
+/**
+ * Stable RouteErrorBoundary key so navigating between `/product/character/:presetId`
+ * guides never unmounts the live pixel-streaming showroom.
+ *
+ * @param {string | null | undefined} pathname
+ * @returns {string}
+ */
+export function routeBoundaryKey(pathname) {
+  if (typeof pathname !== "string") return "";
+  if (CHARACTER_SHOWROOM_PATH_RE.test(pathname)) {
+    return "/product/character/:presetId";
+  }
+  return pathname;
+}
+
+/**
+ * Computes the target Unreal Engine stream resolution for a viewport box:
+ * - starts from CSS size * devicePixelRatio,
+ * - scales up proportionally when the short side is below 720px,
+ * - scales down proportionally when the long side exceeds 1920px,
+ * - rounds both dimensions to even integers (required by H.264/HEVC encoders).
+ *
+ * @param {number} cssWidth
+ * @param {number} cssHeight
+ * @param {number} [devicePixelRatio=1]
+ * @returns {{ width: number, height: number } | null}
+ */
+export function computeStreamResolution(cssWidth, cssHeight, devicePixelRatio = 1) {
+  if (
+    typeof cssWidth !== "number" ||
+    typeof cssHeight !== "number" ||
+    !Number.isFinite(cssWidth) ||
+    !Number.isFinite(cssHeight) ||
+    cssWidth <= 0 ||
+    cssHeight <= 0
+  ) {
+    return null;
+  }
+  const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  let w = cssWidth * dpr;
+  let h = cssHeight * dpr;
+
+  const shortSide = Math.min(w, h);
+  if (shortSide < STREAM_MIN_SHORT_SIDE) {
+    const up = STREAM_MIN_SHORT_SIDE / shortSide;
+    w *= up;
+    h *= up;
+  }
+
+  const longSide = Math.max(w, h);
+  if (longSide > STREAM_MAX_LONG_SIDE) {
+    const down = STREAM_MAX_LONG_SIDE / longSide;
+    w *= down;
+    h *= down;
+  }
+
+  const toEven = (v) => Math.max(2, Math.min(STREAM_MAX_LONG_SIDE, Math.round(v / 2) * 2));
+  return { width: toEven(w), height: toEven(h) };
+}
+
+/**
+ * Looks up the currently playing animation in the assembled catalog by its UE id (or raw name).
+ *
+ * @param {{ animations?: Array<{ id: string, name: string, displayName: string, group: string, groupLabel: string, seconds: number | null }> } | null | undefined} catalog
+ * @param {string | null | undefined} animationId
+ */
+export function findAnimationById(catalog, animationId) {
+  if (!animationId || typeof animationId !== "string") return null;
+  const list = catalog?.animations;
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const target = animationId.trim();
+  if (!target) return null;
+  const exact = list.find((item) => item.id === target);
+  if (exact) return exact;
+  return list.find((item) => item.name === target) ?? null;
 }
 
 /**

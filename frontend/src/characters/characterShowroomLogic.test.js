@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   ANIMATION_GROUP_LABELS,
+  FRONT_ORBIT_COMMAND,
   MSG_STREAM_ENDED,
   MSG_STREAM_FALLBACK_ERROR,
   MSG_STREAM_FULL,
   MSG_STREAM_UE_ERROR,
   buildAnimationGroups,
+  computeStreamResolution,
   createCatalogState,
   createInitialShowroomState,
   describePrepareStage,
   filterAnimations,
+  findAnimationById,
   formatAnimationName,
   formatDuration,
   formatFileSize,
@@ -17,6 +20,7 @@ import {
   mergeCatalogChunk,
   parsePlayerUrl,
   resolveCharacterRoute,
+  routeBoundaryKey,
   sanitizeErrorMessage,
   showroomReducer,
   stepAnimation,
@@ -295,5 +299,106 @@ describe("showroom state machine and error sanitization", () => {
 
     s = showroomReducer(s, { type: "UE_ERROR", message: "Asset failed to load" });
     expect(s.bannerNotice).toBe(MSG_STREAM_UE_ERROR);
+  });
+
+  it("preserves playing session, catalog, and controls when switching characters", () => {
+    let s = createInitialShowroomState("jia");
+    s = showroomReducer(s, { type: "START" });
+    s = showroomReducer(s, { type: "VIDEO_READY" });
+    s = showroomReducer(s, {
+      type: "UE_CATALOG",
+      chunk: {
+        part: 0,
+        parts: 1,
+        animations: [{ id: "/Game/A/RTG_Talk_Hi", name: "RTG_Talk_Hi", group: "Talk", seconds: 2.5 }],
+      },
+    });
+    s = showroomReducer(s, { type: "SET_VIEW", view: "face" });
+    s = showroomReducer(s, { type: "SET_ANIMATION", id: "/Game/A/RTG_Talk_Hi" });
+
+    // Switching to Luna keeps phase="playing" and catalog intact without resetting to idle.
+    s = showroomReducer(s, { type: "SELECT_CHARACTER", id: "luna" });
+    expect(s.phase).toBe("playing");
+    expect(s.activeCharacterId).toBe("luna");
+    expect(s.characterSwitching).toBe(true);
+    expect(s.catalog.animations).toHaveLength(1);
+    expect(s.view).toBe("face");
+
+    s = showroomReducer(s, {
+      type: "UE_STATE",
+      payload: { character: "luna", status: "ready", animation: "/Game/A/RTG_Talk_Hi" },
+    });
+    expect(s.phase).toBe("playing");
+    expect(s.characterSwitching).toBe(false);
+    expect(findAnimationById(s.catalog, s.activeAnimationId)?.displayName).toBe("Talk Hi");
+    expect(FRONT_ORBIT_COMMAND).toEqual({ type: "showroom_orbit", yaw: 0, pitch: 0 });
+  });
+});
+
+describe("routeBoundaryKey", () => {
+  it("keeps character showroom routes on one stable key so switching guides never unmounts the stream", () => {
+    const jiaKey = routeBoundaryKey("/product/character/crypworld-guide-jia");
+    const lunaKey = routeBoundaryKey("/product/character/crypworld-guide-luna");
+    expect(jiaKey).toBe(lunaKey);
+    expect(jiaKey).toBe("/product/character/:presetId");
+  });
+
+  it("preserves per-path keys for all other routes", () => {
+    expect(routeBoundaryKey("/product/character")).toBe("/product/character");
+    expect(routeBoundaryKey("/product/3d-space/masbate-shipyard")).toBe("/product/3d-space/masbate-shipyard");
+    expect(routeBoundaryKey("/")).toBe("/");
+  });
+});
+
+describe("computeStreamResolution", () => {
+  it("upscales small viewports proportionally so the short side is at least 720px and even", () => {
+    const res = computeStreamResolution(320, 566, 1);
+    expect(res).toEqual({ width: 720, height: 1274 });
+    expect(res.width % 2).toBe(0);
+    expect(res.height % 2).toBe(0);
+    expect(res.width / res.height).toBeCloseTo(320 / 566, 2);
+  });
+
+  it("multiplies by devicePixelRatio and caps the long side at 1920px while preserving aspect ratio", () => {
+    expect(computeStreamResolution(1200, 800, 2)).toEqual({ width: 1920, height: 1280 });
+    expect(computeStreamResolution(800, 600, 1.5)).toEqual({ width: 1200, height: 900 });
+    expect(computeStreamResolution(500, 900, 2)).toEqual({ width: 1000, height: 1800 });
+  });
+
+  it("respects the 1920px long-side cap even for very wide aspect ratios and produces even dimensions", () => {
+    const wide = computeStreamResolution(1000, 300, 1);
+    expect(wide).toEqual({ width: 1920, height: 576 });
+    expect(wide.width % 2).toBe(0);
+    expect(wide.height % 2).toBe(0);
+  });
+
+  it("returns null for non-positive or invalid dimensions", () => {
+    expect(computeStreamResolution(0, 500, 1)).toBeNull();
+    expect(computeStreamResolution(500, -10, 2)).toBeNull();
+    expect(computeStreamResolution(Number.NaN, 500, 1)).toBeNull();
+  });
+});
+
+describe("findAnimationById", () => {
+  const catalog = mergeCatalogChunk(createCatalogState(), {
+    part: 0,
+    parts: 1,
+    animations: [
+      { id: "/Game/A/RTG_Talk_Wave", name: "RTG_Talk_Wave", group: "Talk", seconds: 3.0 },
+      { id: "/Game/A/MM_Walk_Fwd", name: "MM_Walk_Fwd", group: "Locomotion", seconds: 1.8 },
+    ],
+  });
+
+  it("resolves animation display metadata by package id or asset name", () => {
+    expect(findAnimationById(catalog, "/Game/A/RTG_Talk_Wave")).toMatchObject({
+      displayName: "Talk Wave",
+      groupLabel: "대화·대기",
+    });
+    expect(findAnimationById(catalog, "MM_Walk_Fwd")).toMatchObject({
+      displayName: "Walk Fwd",
+      groupLabel: "걷기·달리기",
+    });
+    expect(findAnimationById(catalog, "/Game/A/Missing")).toBeNull();
+    expect(findAnimationById(catalog, null)).toBeNull();
   });
 });

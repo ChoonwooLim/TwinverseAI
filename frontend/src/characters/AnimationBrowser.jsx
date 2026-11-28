@@ -23,7 +23,6 @@ export default function AnimationBrowser({
   activeAnimationId,
   paused,
   rate,
-  reducedMotion,
   onSelectAnimation,
   onTogglePause,
   onChangeRate,
@@ -63,25 +62,20 @@ export default function AnimationBrowser({
     [filtered, activeAnimationId],
   );
 
-  const scrollRowIntoView = useCallback(
-    (index) => {
-      const container = listRef.current;
-      if (!container || index < 0) return;
-      const top = index * ROW_HEIGHT;
-      const bottom = top + ROW_HEIGHT;
-      const viewTop = container.scrollTop;
-      const viewBottom = viewTop + container.clientHeight;
-      if (top < viewTop) {
-        container.scrollTo({ top, behavior: reducedMotion ? "auto" : "smooth" });
-      } else if (bottom > viewBottom) {
-        container.scrollTo({
-          top: Math.max(0, bottom - container.clientHeight),
-          behavior: reducedMotion ? "auto" : "smooth",
-        });
-      }
-    },
-    [reducedMotion],
-  );
+  const scrollRowIntoView = useCallback((index) => {
+    const container = listRef.current;
+    if (!container || index < 0) return;
+    const top = index * ROW_HEIGHT;
+    const bottom = top + ROW_HEIGHT;
+    const viewTop = container.scrollTop;
+    const viewBottom = viewTop + container.clientHeight;
+    // Scroll only the internal listbox container, never the outer page.
+    if (top < viewTop) {
+      container.scrollTop = top;
+    } else if (bottom > viewBottom) {
+      container.scrollTop = Math.max(0, bottom - container.clientHeight);
+    }
+  }, []);
 
   const handleStep = useCallback(
     (delta) => {
@@ -282,6 +276,7 @@ export default function AnimationBrowser({
                     className={styles.animRow}
                     style={{ height: `${ROW_HEIGHT}px` }}
                     title={anim.name}
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => onSelectAnimation(anim.id)}
                   >
                     <span className={styles.animDot} aria-hidden="true" />

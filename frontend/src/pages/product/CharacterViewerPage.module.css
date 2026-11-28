@@ -69,6 +69,12 @@
 
 .viewportCol {
   min-width: 0;
+  position: sticky;
+  top: 56px;
+  z-index: 20;
+  background: var(--surface-page, #0a0e27);
+  padding: 0.35rem 0 0.5rem;
+  margin-top: -0.35rem;
 }
 
 /* ── Right Info & Controls Panel ── */
@@ -451,6 +457,14 @@
   .layout {
     grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
     gap: var(--sp-6, 1.5rem);
+  }
+
+  .viewportCol {
+    top: calc(56px + 1rem);
+    z-index: 5;
+    background: transparent;
+    padding: 0;
+    margin-top: 0;
   }
 }
 

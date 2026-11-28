@@ -52,16 +52,17 @@ export default function CharacterSourceCard({ preset }) {
 
   if (!source || typeof source !== "object" || source.access !== "admin") return null;
 
+  const isAvailable = info.status === "ready" && info.exists;
+  const isMissing = info.status === "error" || (info.status === "ready" && !info.exists);
   const sizeText =
     info.status === "loading"
-      ? source.sizeLabel || "용량 확인 중…"
-      : info.status === "ready" && info.exists
+      ? "용량 확인 중…"
+      : isAvailable
         ? formatFileSize(info.sizeBytes) || source.sizeLabel || "zip 아카이브"
-        : info.status === "ready"
-          ? "파일 준비 중"
-          : source.sizeLabel || "용량 확인 불가";
+        : "용량 확인 불가";
 
   const handleDownload = async () => {
+    if (!isAvailable) return;
     setError("");
     setDownloading(true);
     try {
@@ -85,7 +86,14 @@ export default function CharacterSourceCard({ preset }) {
     }
   };
 
-  const disabled = downloading || (info.status === "ready" && !info.exists);
+  const disabled = downloading || !isAvailable;
+  const buttonLabel = downloading
+    ? "다운로드 링크 준비 중…"
+    : info.status === "loading"
+      ? "확인 중…"
+      : isMissing
+        ? "준비 중"
+        : source.label || "언리얼 5.8 메타휴먼 소스 (zip)";
 
   return (
     <section id="character-source" className={styles.sourceCard} aria-labelledby="character-source-heading">
@@ -100,7 +108,7 @@ export default function CharacterSourceCard({ preset }) {
 
       <div className={styles.sourceMetaRow}>
         <span className={styles.sourceSize}>{sizeText}</span>
-        {info.filename && <span className={styles.sourceFilename}>{info.filename}</span>}
+        {isAvailable && info.filename && <span className={styles.sourceFilename}>{info.filename}</span>}
       </div>
 
       {source.contents && <p className={styles.sourceNote}>{source.contents}</p>}
@@ -130,13 +138,7 @@ export default function CharacterSourceCard({ preset }) {
             strokeLinejoin="round"
           />
         </svg>
-        <span>
-          {downloading
-            ? "다운로드 링크 준비 중…"
-            : info.status === "ready" && !info.exists
-              ? "소스 파일 준비 중"
-              : source.label || "언리얼 5.8 메타휴먼 소스 (zip)"}
-        </span>
+        <span>{buttonLabel}</span>
       </button>
     </section>
   );
