@@ -75,6 +75,7 @@ function CharacterShowroom({ preset, category }) {
   const prepareStartedAtRef = useRef(0);
   const reducedMotionRef = useRef(reducedMotion);
   const prevShowroomIdRef = useRef(showroomId);
+  const lastReselectAtRef = useRef(0);
 
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
@@ -373,6 +374,14 @@ function CharacterShowroom({ preset, category }) {
       dispatch({ type: "UE_CATALOG", chunk: msg });
     } else if (msg.type === "showroom_state") {
       dispatch({ type: "UE_STATE", payload: msg });
+      // Unreal starts on its default guide and can drop a select that arrives while that first
+      // load is still running, so re-send the page's guide until its state reports it.
+      const wanted = prevShowroomIdRef.current;
+      const now = Date.now();
+      if (wanted && msg.character && msg.character !== wanted && now - lastReselectAtRef.current > 1500) {
+        lastReselectAtRef.current = now;
+        streamApiRef.current?.send({ type: "showroom_select", id: wanted });
+      }
     } else if (msg.type === "showroom_error") {
       dispatch({ type: "UE_ERROR", message: msg.message });
     }
