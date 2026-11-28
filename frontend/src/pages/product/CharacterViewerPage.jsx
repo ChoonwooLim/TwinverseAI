@@ -75,7 +75,25 @@ function CharacterShowroom({ preset, category }) {
   const prepareStartedAtRef = useRef(0);
   const reducedMotionRef = useRef(reducedMotion);
   const prevShowroomIdRef = useRef(showroomId);
-  const lastReselectAtRef = useRef(0);
+  const ueCharacterRef = useRef(null);
+
+  // Unreal always starts on its default guide, and messages sent before the data channel's
+  // input protocol is ready are dropped without an error. So keep comparing the guide Unreal
+  // reports with the page's guide and re-send the selection until they match.
+  useEffect(() => {
+    if (!streamTarget) {
+      ueCharacterRef.current = null;
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      const wanted = prevShowroomIdRef.current;
+      const shown = ueCharacterRef.current;
+      if (wanted && shown && shown !== wanted) {
+        streamApiRef.current?.send({ type: "showroom_select", id: wanted });
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [streamTarget]);
 
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
@@ -374,14 +392,7 @@ function CharacterShowroom({ preset, category }) {
       dispatch({ type: "UE_CATALOG", chunk: msg });
     } else if (msg.type === "showroom_state") {
       dispatch({ type: "UE_STATE", payload: msg });
-      // Unreal starts on its default guide and can drop a select that arrives while that first
-      // load is still running, so re-send the page's guide until its state reports it.
-      const wanted = prevShowroomIdRef.current;
-      const now = Date.now();
-      if (wanted && msg.character && msg.character !== wanted && now - lastReselectAtRef.current > 1500) {
-        lastReselectAtRef.current = now;
-        streamApiRef.current?.send({ type: "showroom_select", id: wanted });
-      }
+      if (typeof msg.character === "string") ueCharacterRef.current = msg.character;
     } else if (msg.type === "showroom_error") {
       dispatch({ type: "UE_ERROR", message: msg.message });
     }
