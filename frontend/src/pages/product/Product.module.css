@@ -191,153 +191,6 @@
   min-width: 0;
 }
 
-.presetHead {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 0;
-}
-
-/* ── Character Preset Card ── */
-
-.characterCard {
-  --card-accent: #00d4ff;
-  border-color: color-mix(in srgb, var(--card-accent) 24%, rgba(255, 255, 255, 0.1));
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--card-accent) 7%, rgba(255, 255, 255, 0.03)) 0%,
-    rgba(255, 255, 255, 0.025) 55%
-  );
-}
-
-.characterCard:hover {
-  border-color: color-mix(in srgb, var(--card-accent) 55%, rgba(255, 255, 255, 0.2));
-}
-
-.characterMediaLink {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  border-bottom: 1px solid color-mix(in srgb, var(--card-accent) 22%, rgba(255, 255, 255, 0.08));
-  background: #070b18;
-  text-decoration: none;
-}
-
-.characterThumb {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
-}
-
-.characterFallback {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  background:
-    radial-gradient(ellipse 75% 65% at 50% 34%, color-mix(in srgb, var(--card-accent) 34%, transparent) 0%, transparent 68%),
-    radial-gradient(ellipse 65% 40% at 50% 95%, color-mix(in srgb, var(--card-accent) 24%, transparent) 0%, transparent 72%),
-    linear-gradient(180deg, #0d1328 0%, #070b17 100%);
-}
-
-.characterHalo {
-  position: absolute;
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 48%, rgba(255, 255, 255, 0.12));
-  box-shadow:
-    0 0 38px color-mix(in srgb, var(--card-accent) 32%, transparent),
-    inset 0 0 22px color-mix(in srgb, var(--card-accent) 20%, transparent);
-}
-
-.characterInitial {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 78px;
-  height: 78px;
-  border-radius: 50%;
-  font-family: var(--font-display, 'Noto Sans KR'), sans-serif;
-  font-size: 2rem;
-  font-weight: 700;
-  color: #ffffff;
-  background: rgba(8, 12, 26, 0.72);
-  border: 1px solid color-mix(in srgb, var(--card-accent) 52%, rgba(255, 255, 255, 0.2));
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-
-.characterMediaBadges {
-  position: absolute;
-  top: var(--sp-3, 0.75rem);
-  left: var(--sp-3, 0.75rem);
-  right: var(--sp-3, 0.75rem);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2, 0.5rem);
-  pointer-events: none;
-}
-
-.characterGateBadge,
-.characterLiveBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.18rem 0.6rem;
-  font-family: var(--font-body, 'Inter'), sans-serif;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  border-radius: 100px;
-  background: rgba(7, 11, 24, 0.78);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-
-.characterGateBadge {
-  color: color-mix(in srgb, var(--card-accent) 52%, #ffffff);
-  border: 1px solid color-mix(in srgb, var(--card-accent) 48%, rgba(255, 255, 255, 0.12));
-}
-
-.characterGateDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--card-accent);
-  box-shadow: 0 0 8px var(--card-accent);
-}
-
-.characterLiveBadge {
-  color: var(--text-secondary, #cccccc);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.characterRole {
-  margin: 0;
-  font-family: var(--font-body, 'Inter'), sans-serif;
-  font-size: var(--text-xs, 0.75rem);
-  font-weight: 500;
-  color: color-mix(in srgb, var(--card-accent) 45%, #cbd5e1);
-  word-break: keep-all;
-}
-
-.characterOpenLink {
-  color: #ffffff;
-  background: color-mix(in srgb, var(--card-accent) 72%, #0f172a);
-  border: 1px solid color-mix(in srgb, var(--card-accent) 75%, rgba(255, 255, 255, 0.25));
-}
-
-.characterOpenLink:hover {
-  background: color-mix(in srgb, var(--card-accent) 86%, #0f172a);
-}
-
 .openLink {
   display: inline-flex;
   align-items: center;
@@ -483,17 +336,14 @@
 /* ── Motion (opt-in, so reduced-motion users get none) ── */
 
 @media (prefers-reduced-motion: no-preference) {
-  .categoryCard,
-  .characterCard {
+  .categoryCard {
     transition: background var(--dur-fast, 120ms) var(--ease-smooth, ease),
                 border-color var(--dur-fast, 120ms) var(--ease-smooth, ease);
   }
 
   .cardTitle,
-  .presetLink,
-  .characterOpenLink {
-    transition: color var(--dur-fast, 120ms) var(--ease-smooth, ease),
-                background var(--dur-fast, 120ms) var(--ease-smooth, ease);
+  .presetLink {
+    transition: color var(--dur-fast, 120ms) var(--ease-smooth, ease);
   }
 }
 

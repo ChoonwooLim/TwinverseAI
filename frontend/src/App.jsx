@@ -15,7 +15,6 @@ const ProductOverview = lazy(() => import("./pages/product/ProductOverview"));
 const MintacAtlasPage = lazy(() => import("./pages/product/MintacAtlasPage"));
 const PresetCategoryPage = lazy(() => import("./pages/product/PresetCategoryPage"));
 const PresetDetailPage = lazy(() => import("./pages/product/PresetDetailPage"));
-const CharacterViewerPage = lazy(() => import("./pages/product/CharacterViewerPage"));
 const SpaceViewerPage = lazy(() => import("./pages/product/SpaceViewerPage"));
 const ShipyardStreamPage = lazy(() => import("./spaces/masbate-shipyard/ShipyardStreamPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
@@ -79,8 +78,6 @@ export default function App() {
             <Route path="/product" element={<ProductOverview />} />
             <Route path="/product/:category" element={<PresetCategoryPage />} />
             <Route path="/product/website/mintac-atlas" element={<MintacAtlasPage />} />
-            {/* The static "character" segment outranks the dynamic one below; presets without a 3D model fall back to PresetDetailPage. */}
-            <Route path="/product/character/:presetId" element={<CharacterViewerPage />} />
             {/* The static "3d-space" segment outranks the dynamic one below, so 3D spaces open in the viewer. */}
             <Route path="/product/3d-space/:presetId" element={<SpaceViewerPage />} />
             {/* Four segments, so it never competes with the three-segment routes around it. */}
