@@ -23,8 +23,8 @@ export const SHIPYARD_OPTIONS = {
   pixelStreaming: {
     title: "픽셀 스트리밍 (서버에서 고화질 실행)",
     kind: "launch",
-    status: "soon",
-    url: "",
+    status: "live",
+    url: "/product/3d-space/masbate-shipyard/stream",
     fileSize: "",
     sha256: "",
     note: "서버 GPU에서 렌더링한 영상을 브라우저로 받아 보는 방식입니다. 설치 없이 고화질로 볼 수 있습니다.",
