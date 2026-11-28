@@ -185,9 +185,9 @@ export function mount(container, callbacks = {}) {
   const sun = new THREE.DirectionalLight(0xfff3e2, 8);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(phone ? 2048 : 4096);
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.04;
-  sun.shadow.radius = 3;
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.06;
+  sun.shadow.radius = 2.5;
   const shadowCam = sun.shadow.camera;
   shadowCam.left = -200;
   shadowCam.right = 200;
@@ -473,16 +473,30 @@ export function mount(container, callbacks = {}) {
             // Terrain is pushed back in depth so beaches and ground tiles never fight it.
             for (const m of materials) {
               m.polygonOffset = true;
-              m.polygonOffsetFactor = 4;
-              m.polygonOffsetUnits = 4;
+              m.polygonOffsetFactor = 5;
+              m.polygonOffsetUnits = 5;
             }
             o.receiveShadow = false;
             o.castShadow = false;
             return;
           }
+          if (/^web_ground_tiles/.test(name)) {
+            // Push ground slabs slightly back in depth so yard markings & drain gratings never z-fight.
+            for (const m of materials) {
+              m.polygonOffset = true;
+              m.polygonOffsetFactor = 1.5;
+              m.polygonOffsetUnits = 1.5;
+            }
+          } else if (/^web_yard_markings/.test(name)) {
+            for (const m of materials) {
+              m.polygonOffset = true;
+              m.polygonOffsetFactor = -2;
+              m.polygonOffsetUnits = -2;
+            }
+          }
           o.receiveShadow = true;
-          // Ground tiles and the flat environment details only receive.
-          o.castShadow = !/^web_(ground_tiles|environment_details)/.test(name);
+          // Ground tiles, flat yard markings, and environment details only receive shadows.
+          o.castShadow = !/^web_(ground_tiles|yard_markings|environment_details)/.test(name);
         });
       }
 
@@ -524,7 +538,7 @@ export function mount(container, callbacks = {}) {
     },
     (event) => {
       if (disposed) return;
-      const total = event.total || 7_100_000;
+      const total = event.total || 12_807_720;
       emit("onProgress", { loaded: event.loaded, total, percent: Math.min(99, Math.round((event.loaded / total) * 100)) });
     },
     (error) => {

@@ -256,7 +256,7 @@ function StreamSession() {
         <span className={product.overline}>Product · 3D 공간 · 픽셀 스트리밍</span>
         <h1 className={product.title}>그레이빙 도크 조선소 — 픽셀 스트리밍</h1>
         <ul className={styles.notes}>
-          <li>서버 GPU에서 Unreal Engine 5.8 고화질로 실행해 영상으로 보냅니다. 로그인한 사용자만 이용할 수 있습니다.</li>
+          <li>서버 GPU에서 Unreal Engine 5.9 고화질로 실행해 영상으로 보냅니다. 로그인한 사용자만 이용할 수 있습니다.</li>
           <li>접속자마다 별도로 실행되며, 동시에 최대 3명까지 이용할 수 있습니다. 나가면 자동으로 종료됩니다.</li>
           <li>개념 모델 · 실측·설계 아님</li>
         </ul>

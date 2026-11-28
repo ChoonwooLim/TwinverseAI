@@ -95,11 +95,16 @@ function OptionCard({ option }) {
             <a className={local.optionLink} href={option.url} download="">
               내려받기
             </a>
-          ) : isInternalPath(option.url) ? (
-            // Internal launch pages (e.g. pixel streaming) open in the same tab through the router.
+          ) : isInternalPath(option.url) && !option.url.startsWith("/ue-web/") ? (
+            // Internal SPA pages (e.g. pixel streaming) open in the same tab through the router.
             <Link className={local.optionLink} to={option.url}>
               열기
             </Link>
+          ) : option.url.startsWith("/ue-web/") ? (
+            // Standalone UE 5.9 Wasm app needs a real document navigation (not SPA router) so COOP/COEP & auto-download start immediately.
+            <a className={local.optionLink} href={option.url}>
+              열기
+            </a>
           ) : (
             <a className={local.optionLink} href={option.url} target="_blank" rel="noopener noreferrer">
               열기
