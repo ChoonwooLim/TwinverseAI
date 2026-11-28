@@ -1,0 +1,458 @@
+/* ═══════════════════════════════════════════════
+   Character 3D Studio Viewport (Dark Glass Showroom)
+   ═══════════════════════════════════════════════ */
+
+.stage {
+  --stage-accent: #00d4ff;
+  --overlay-bg: rgba(8, 12, 26, 0.78);
+  --overlay-border: rgba(255, 255, 255, 0.12);
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  height: clamp(460px, 72vh, 740px);
+  border-radius: var(--radius-lg, 15px);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--stage-accent) 26%, rgba(255, 255, 255, 0.12));
+  background:
+    radial-gradient(ellipse 72% 58% at 50% 28%, color-mix(in srgb, var(--stage-accent) 14%, #151e38) 0%, transparent 70%),
+    radial-gradient(ellipse 68% 42% at 50% 92%, color-mix(in srgb, var(--stage-accent) 16%, #0c1224) 0%, transparent 72%),
+    linear-gradient(180deg, #0b1022 0%, #070b17 58%, #050811 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 20px 55px rgba(0, 0, 0, 0.45);
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stage :is(button):focus-visible {
+  outline: 2px solid var(--neon-cyan, #00d4ff);
+  outline-offset: 2px;
+}
+
+.canvasHost {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.canvasHost[data-ready="true"] {
+  opacity: 1;
+}
+
+/* ── Studio Loading Curtain ── */
+
+.loadingOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-5, 1.25rem);
+  padding: var(--sp-6, 1.5rem);
+  background:
+    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--stage-accent) 22%, rgba(12, 17, 36, 0.94)) 0%, rgba(5, 8, 17, 0.98) 72%);
+  pointer-events: auto;
+}
+
+.loadingOverlay[data-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loadingBackdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.22;
+  filter: blur(16px) saturate(1.15);
+  transform: scale(1.06);
+  pointer-events: none;
+}
+
+.loadingEmblem {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--stage-accent) 28%, rgba(255, 255, 255, 0.08)), rgba(8, 12, 26, 0.85));
+  border: 1px solid color-mix(in srgb, var(--stage-accent) 55%, rgba(255, 255, 255, 0.2));
+  box-shadow:
+    0 0 36px color-mix(in srgb, var(--stage-accent) 32%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.loadingRing {
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  border-top-color: var(--stage-accent);
+  border-right-color: color-mix(in srgb, var(--stage-accent) 45%, transparent);
+  animation: stageSpin 2.2s linear infinite;
+}
+
+.loadingInitial {
+  font-family: var(--font-display, "Noto Sans KR"), sans-serif;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.loadingCard {
+  position: relative;
+  width: min(360px, 100%);
+  padding: var(--sp-4, 1rem) var(--sp-5, 1.25rem);
+  background: rgba(8, 12, 26, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-md, 10px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.loadingHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3, 0.75rem);
+  margin-bottom: var(--sp-2, 0.5rem);
+}
+
+.loadingName {
+  font-family: var(--font-display, "Noto Sans KR"), sans-serif;
+  font-size: var(--text-md, 1.05rem);
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.loadingGate {
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 600;
+  color: color-mix(in srgb, var(--stage-accent) 75%, #ffffff);
+}
+
+.loadingStatusRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-2, 0.5rem);
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--text-secondary, #cccccc);
+  margin-bottom: var(--sp-2, 0.5rem);
+}
+
+.loadingPercent {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.progressTrack {
+  height: 4px;
+  border-radius: 100px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 100px;
+  background: linear-gradient(90deg, var(--stage-accent), color-mix(in srgb, var(--stage-accent) 55%, #ffffff));
+  transform-origin: left center;
+}
+
+.progressIndeterminate {
+  width: 42%;
+  height: 100%;
+  border-radius: 100px;
+  background: linear-gradient(90deg, transparent, var(--stage-accent), transparent);
+  animation: stageSlide 1.4s ease-in-out infinite;
+}
+
+.loadingDetail {
+  display: block;
+  margin-top: var(--sp-2, 0.5rem);
+  font-size: var(--text-xs, 0.75rem);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-tertiary, #888888);
+}
+
+/* ── Error Overlay ── */
+
+.failureOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-6, 1.5rem);
+  background:
+    radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--stage-accent) 16%, rgba(10, 14, 32, 0.95)) 0%, rgba(5, 8, 17, 0.98) 75%);
+}
+
+.failurePanel {
+  position: relative;
+  width: min(400px, 100%);
+  padding: var(--sp-6, 1.5rem);
+  background: rgba(9, 13, 28, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-md, 10px);
+  text-align: center;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.failureBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.65rem;
+  margin-bottom: var(--sp-3, 0.75rem);
+  border-radius: 100px;
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 600;
+  color: color-mix(in srgb, var(--stage-accent) 70%, #ffffff);
+  background: color-mix(in srgb, var(--stage-accent) 16%, rgba(255, 255, 255, 0.04));
+  border: 1px solid color-mix(in srgb, var(--stage-accent) 40%, rgba(255, 255, 255, 0.1));
+}
+
+.failureTitle {
+  font-family: var(--font-display, "Noto Sans KR"), sans-serif;
+  font-size: var(--text-md, 1.05rem);
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 var(--sp-2, 0.5rem);
+  word-break: keep-all;
+}
+
+.failureText {
+  font-size: var(--text-sm, 0.85rem);
+  line-height: 1.65;
+  color: var(--text-secondary, #cccccc);
+  margin: 0;
+  word-break: keep-all;
+}
+
+.retryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  margin-top: var(--sp-4, 1rem);
+  padding: 0 var(--sp-5, 1.25rem);
+  font-size: var(--text-sm, 0.85rem);
+  font-weight: 600;
+  color: #061018;
+  background: var(--neon-cyan, #00d4ff);
+  border: 0;
+  border-radius: var(--radius-sm, 5px);
+  cursor: pointer;
+}
+
+.retryButton:hover {
+  background: #3de0ff;
+}
+
+/* ── Studio Floating HUD ── */
+
+.topHud {
+  position: absolute;
+  top: var(--sp-3, 0.75rem);
+  left: var(--sp-3, 0.75rem);
+  right: var(--sp-3, 0.75rem);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2, 0.5rem);
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.topHud > * {
+  pointer-events: auto;
+}
+
+.backendBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 30px;
+  padding: 0 var(--sp-3, 0.75rem);
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 600;
+  color: var(--text-secondary, #cccccc);
+  background: var(--overlay-bg);
+  border: 1px solid var(--overlay-border);
+  border-radius: 100px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.accentDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--stage-accent);
+  box-shadow: 0 0 8px var(--stage-accent);
+}
+
+.hudGroup {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2, 0.5rem);
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--overlay-bg);
+  border: 1px solid var(--overlay-border);
+  border-radius: 100px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.viewButton {
+  min-height: 32px;
+  padding: 0 0.85rem;
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 600;
+  color: var(--text-secondary, #cccccc);
+  background: transparent;
+  border: 0;
+  border-radius: 100px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.viewButton:hover {
+  color: #ffffff;
+}
+
+.viewButton[aria-pressed="true"] {
+  color: #ffffff;
+  background: color-mix(in srgb, var(--stage-accent) 72%, #111827);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--stage-accent) 36%, transparent);
+}
+
+.hudButton {
+  min-height: 36px;
+  padding: 0 var(--sp-3, 0.75rem);
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 500;
+  color: var(--text-primary, #ffffff);
+  background: var(--overlay-bg);
+  border: 1px solid var(--overlay-border);
+  border-radius: 100px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hudButton:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.hudButton[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--stage-accent) 70%, #ffffff);
+  color: color-mix(in srgb, var(--stage-accent) 55%, #ffffff);
+}
+
+.hintBar {
+  position: absolute;
+  left: var(--sp-3, 0.75rem);
+  bottom: var(--sp-3, 0.75rem);
+  z-index: 4;
+  max-width: calc(100% - 2 * var(--sp-3, 0.75rem));
+  padding: 0.3rem 0.75rem;
+  margin: 0;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--text-secondary, #cccccc);
+  background: var(--overlay-bg);
+  border: 1px solid var(--overlay-border);
+  border-radius: 100px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  word-break: keep-all;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Animations (opt-in) ── */
+
+@keyframes stageSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes stageSlide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .canvasHost {
+    transition: opacity 420ms var(--ease-smooth, ease);
+  }
+
+  .loadingOverlay {
+    transition: opacity 420ms var(--ease-smooth, ease), visibility 0s linear 420ms;
+  }
+
+  .progressFill {
+    transition: transform 180ms var(--ease-smooth, ease);
+  }
+
+  .viewButton,
+  .hudButton {
+    transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loadingRing,
+  .progressIndeterminate {
+    animation: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .stage {
+    height: clamp(390px, 60vh, 540px);
+  }
+
+  .hintBar {
+    font-size: 0.7rem;
+  }
+}
