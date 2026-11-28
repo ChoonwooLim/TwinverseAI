@@ -1,17 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
   CAMERA_TRANSITION_SECONDS,
+  DEFAULT_STUDIO_FOV_DEG,
+  FACE_VERTICAL_FILL,
+  FULL_BODY_VERTICAL_MARGIN,
   cameraPositionFromSpherical,
   cameraTransitionDuration,
   classifyCharacterLoadError,
   computeCameraPresets,
+  computeCameraPresetsFromBounds,
   formatLoadProgress,
   getCharacterCardPath,
   interpolateCameraState,
   pickInitialAnimationId,
   resolveAvailableAnimations,
   resolveCharacterRoute,
+  selectHeadBone,
   shouldAutoRotate,
+  shouldForceWebGL,
   toggleCameraPreset,
 } from "./characterViewerLogic";
 
@@ -42,21 +48,89 @@ describe("character route resolution", () => {
   });
 });
 
+describe("WebGL2 force query option (?gl=1)", () => {
+  it("enables forceWebGL only when ?gl=1 or ?gl=true is present", () => {
+    expect(shouldForceWebGL("?gl=1")).toBe(true);
+    expect(shouldForceWebGL("?foo=bar&gl=1")).toBe(true);
+    expect(shouldForceWebGL("?gl=true")).toBe(true);
+    expect(shouldForceWebGL("?gl=0")).toBe(false);
+    expect(shouldForceWebGL("?capture=1")).toBe(false);
+    expect(shouldForceWebGL("")).toBe(false);
+    expect(shouldForceWebGL(undefined)).toBe(false);
+  });
+});
+
+describe("head bone selection", () => {
+  const box = { min: [-0.3, 0, -0.2], max: [0.3, 1.66, 0.2] };
+
+  it("prefers the main head bone over MetaHuman facial sub-bones", () => {
+    const bones = [
+      { name: "FACIAL_C_Forehead", position: [0, 1.59, 0.08] },
+      { name: "FACIAL_L_ForeheadOut", position: [-0.04, 1.58, 0.07] },
+      { name: "neck_01", position: [0, 1.38, 0] },
+      { name: "head", position: [0.01, 1.47, 0.02] },
+      { name: "head_end", position: [0, 1.66, 0] },
+    ];
+    expect(selectHeadBone(bones, box)).toEqual({ name: "head", position: [0.01, 1.47, 0.02] });
+  });
+
+  it("handles prefixed rig names like mixamorig:Head and ignores bones outside upper body", () => {
+    const bones = [
+      { name: "head_prop_floor", position: [0, 0.1, 0] },
+      { name: "mixamorig:Head", position: [0, 1.46, 0] },
+    ];
+    expect(selectHeadBone(bones, box)).toEqual({ name: "mixamorig:Head", position: [0, 1.46, 0] });
+  });
+
+  it("returns null when no head bone exists so callers fall back to top 12%", () => {
+    expect(selectHeadBone([{ name: "pelvis", position: [0, 0.9, 0] }], box)).toBeNull();
+    expect(selectHeadBone([], box)).toBeNull();
+  });
+});
+
 describe("camera presets and interpolation", () => {
-  it("computes full-body and face presets within orbit zoom bounds", () => {
+  it("computes full-body (6% margins) and face (70% head-to-collarbone fill) presets from bounds and head bone", () => {
+    const box = { min: [-0.28, 0, -0.18], max: [0.28, 1.66, 0.18] };
+    const headPos = [0.01, 1.46, 0.02];
+    const presets = computeCameraPresetsFromBounds({ box, headPos, fovDeg: DEFAULT_STUDIO_FOV_DEG });
+
+    const halfTan = Math.tan((DEFAULT_STUDIO_FOV_DEG * Math.PI) / 360);
+    // Full-body targets exact vertical midpoint and leaves >= 6% margin top & bottom.
+    expect(presets.full.target[1]).toBeCloseTo(0.83, 3);
+    const fullVisibleH = 2 * presets.full.distance * halfTan;
+    expect(1.66 / fullVisibleH).toBeLessThanOrEqual(1 - FULL_BODY_VERTICAL_MARGIN * 2 + 0.001);
+
+    // Face preset centers on the head bone X/Z, aims between crown and collarbone, and zooms in tightly.
+    expect(presets.face.target[0]).toBeCloseTo(0.01, 3);
+    expect(presets.face.target[2]).toBeCloseTo(0.02, 3);
+    expect(presets.face.target[1]).toBeGreaterThan(1.4);
+    expect(presets.face.target[1]).toBeLessThan(1.66);
+    expect(presets.face.distance).toBeLessThan(presets.full.distance * 0.35);
+
+    const crownToHead = 1.66 - 1.46;
+    const faceSpan = 1.66 - (1.46 - crownToHead * 0.65);
+    const faceVisibleAtSurface = 2 * (presets.face.distance - faceSpan * 0.20) * halfTan;
+    expect(faceSpan / faceVisibleAtSurface).toBeCloseTo(FACE_VERTICAL_FILL, 2);
+
+    // Zoom bounds encompass both presets.
+    expect(presets.bounds.minDistance).toBeLessThan(presets.face.distance);
+    expect(presets.full.distance).toBeLessThan(presets.bounds.maxDistance);
+  });
+
+  it("falls back to top 12% of bounding box when no head bone is given", () => {
+    const box = { min: [-0.25, 0, -0.15], max: [0.25, 1.70, 0.15] };
+    const withoutBone = computeCameraPresetsFromBounds({ box, headPos: null });
+    const withTop12 = computeCameraPresetsFromBounds({ box, headPos: [0, 1.70 * 0.88, 0] });
+    expect(withoutBone.face).toEqual(withTop12.face);
+  });
+
+  it("computes valid presets via height-only convenience wrapper", () => {
     const presets = computeCameraPresets(1.68);
     expect(presets.full.target[1]).toBeLessThan(presets.face.target[1]);
     expect(presets.face.distance).toBeLessThan(presets.full.distance);
     expect(presets.bounds.minDistance).toBeLessThan(presets.face.distance);
     expect(presets.full.distance).toBeLessThan(presets.bounds.maxDistance);
-    expect(presets.bounds.minPolarAngle).toBeLessThan(presets.full.polar);
-    expect(presets.full.polar).toBeLessThan(presets.bounds.maxPolarAngle);
-  });
-
-  it("falls back to default character height when given invalid height", () => {
-    const fallback = computeCameraPresets(Number.NaN);
-    const baseline = computeCameraPresets(1.68);
-    expect(fallback).toEqual(baseline);
+    expect(computeCameraPresets(Number.NaN)).toEqual(presets);
   });
 
   it("toggles cleanly between full and face presets", () => {
@@ -152,11 +226,21 @@ describe("load error classification and progress formatting", () => {
     expect(classifyCharacterLoadError(new Error("NetworkError when attempting to fetch resource"))).toBe("asset");
   });
 
-  it("formats byte progress with and without known total size", () => {
+  it("formats byte progress and shader compilation detail messages cleanly", () => {
     expect(formatLoadProgress({ loaded: 5 * 1024 * 1024, total: 10 * 1024 * 1024, label: "모델 로드" })).toEqual({
       percent: 50,
       label: "모델 로드",
       detail: "5.0 MB / 10.0 MB",
+    });
+    expect(formatLoadProgress({ percent: null, label: "셰이더 준비 중", detail: "그래픽 파이프라인 구성 중" })).toEqual({
+      percent: null,
+      label: "셰이더 준비 중",
+      detail: "그래픽 파이프라인 구성 중",
+    });
+    expect(formatLoadProgress({ percent: 60, label: "셰이더 준비 중", detail: "6 / 10" })).toEqual({
+      percent: 60,
+      label: "셰이더 준비 중",
+      detail: "6 / 10",
     });
     expect(formatLoadProgress({ loaded: 2 * 1024 * 1024, total: 0 })).toEqual({
       percent: null,

@@ -1,6 +1,7 @@
 /**
  * Real-time 3D studio stage for character presets on three.js r187 WebGPURenderer
- * (WebGPU with automatic WebGL 2 fallback). Reuses loaders.js (GLTF + Meshopt + KTX2).
+ * (WebGPU with automatic WebGL 2 fallback, plus `?gl=1` query override).
+ * Reuses loaders.js (GLTF + Meshopt + KTX2).
  *
  * Loaded only through the lazy CharacterViewerPage chunk; never imported by the main bundle.
  */
@@ -35,35 +36,41 @@ import { createKTX2Loader, createTransferTracker, loadGLTF } from "../spaces/eng
 import {
   ANIMATION_CROSSFADE_SECONDS,
   DEFAULT_CHARACTER_HEIGHT_M,
+  DEFAULT_STUDIO_FOV_DEG,
   cameraPositionFromSpherical,
   cameraTransitionDuration,
   classifyCharacterLoadError,
   computeCameraPresets,
+  computeCameraPresetsFromBounds,
   interpolateCameraState,
   pickInitialAnimationId,
   resolveAvailableAnimations,
+  selectHeadBone,
+  shouldForceWebGL,
   toggleCameraPreset,
 } from "./characterViewerLogic";
 
 const MAX_PIXEL_RATIO = 2;
 const MAX_FRAME_DELTA = 1 / 20;
-const STUDIO_FOV = 34;
+const STUDIO_FOV = DEFAULT_STUDIO_FOV_DEG;
 const AUTO_ROTATE_SPEED = 0.55;
 const ROOT_BONE_PATTERN = /(?:^|[.:/_-])(root|hips|pelvis|armature)(?:$|[.:/_-])/i;
+const SRGB_TEXTURE_SLOTS = ["map", "emissiveMap", "sheenColorMap", "specularColorMap"];
 
 /**
- * Builds a soft studio softbox environment scene purely with `three/webgpu` classes
- * and bakes it into a PMREM texture. Avoids cross-entry `three` vs `three/webgpu` mixing
- * and keeps reflections soft so human skin never looks plasticky.
+ * Builds a bright, neutral-warm softbox studio environment scene purely with `three/webgpu`
+ * classes and bakes it into a PMREM texture. Broad softboxes give natural wrap illumination
+ * for skin tones and rich fabric chroma without harsh plastic specular hotspots.
  */
 function createStudioEnvironment(renderer) {
   const envScene = new Scene();
-  envScene.background = new Color(0x0c1018);
+  envScene.background = new Color(0x2e3546);
 
   const boxGeom = new BoxGeometry(1, 1, 1);
   const disposables = [boxGeom];
 
-  const shellMat = new MeshBasicMaterial({ color: 0x111726, side: BackSide });
+  // Bright neutral cyclorama studio shell so shadows never turn muddy brown.
+  const shellMat = new MeshBasicMaterial({ color: 0x3e4659, side: BackSide });
   disposables.push(shellMat);
   const shell = new Mesh(boxGeom, shellMat);
   shell.scale.set(24, 16, 24);
@@ -80,19 +87,21 @@ function createStudioEnvironment(renderer) {
     envScene.add(mesh);
   };
 
-  // Overhead neutral diffuser
-  addPanel(0xf5f7ff, 1.35, [0, 9.5, 1.5], [7, 0.2, 6]);
+  // Large overhead studio silk diffuser
+  addPanel(0xffffff, 2.8, [0, 9.5, 1.5], [11, 0.2, 9]);
+  // Front beauty softbox (gently illuminates face and preserves tunic chroma)
+  addPanel(0xfff8f0, 2.6, [0.8, 3.6, 8.5], [7.5, 5.2, 0.25]);
   // Key warm softbox (front-right)
-  addPanel(0xfff1e0, 2.2, [7.5, 4.8, 6.2], [0.25, 4.4, 5.2]);
-  // Fill cool softbox (front-left)
-  addPanel(0xd7e6ff, 1.15, [-8.0, 3.6, 5.0], [0.25, 4.0, 5.0]);
+  addPanel(0xfff4e8, 3.6, [7.2, 5.0, 5.8], [0.25, 6.0, 6.8]);
+  // Fill neutral-cool softbox (front-left)
+  addPanel(0xebf2ff, 2.2, [-7.5, 4.0, 5.5], [0.25, 5.8, 6.4]);
   // Rim soft strip (back-left)
-  addPanel(0xeef4ff, 1.65, [-4.5, 5.4, -7.8], [4.5, 3.2, 0.25]);
-  // Subtle bounce floor
-  addPanel(0x1a2235, 0.55, [0, -1.5, 0], [16, 0.2, 16]);
+  addPanel(0xf4f7ff, 2.4, [-3.2, 5.6, -7.8], [6.4, 4.2, 0.25]);
+  // Neutral studio floor bounce
+  addPanel(0x40495e, 1.1, [0, -1.5, 0], [18, 0.2, 18]);
 
   const pmrem = new PMREMGenerator(renderer);
-  const target = pmrem.fromScene(envScene, 0.045);
+  const target = pmrem.fromScene(envScene, 0.04);
   pmrem.dispose();
   for (const item of disposables) item.dispose();
   return target;
@@ -117,7 +126,7 @@ function createRadialFloorAlphaTexture(size = 256) {
   return texture;
 }
 
-/** Procedural showroom floor light ring tinted with the character's gate color. */
+/** Subtle showroom floor perimeter ring tinted with the character's gate color (clean center under feet). */
 function createAccentRingTexture(accentHex, size = 512) {
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -131,37 +140,28 @@ function createAccentRingTexture(accentHex, size = 512) {
 
   ctx.clearRect(0, 0, size, size);
 
-  // Soft ambient pool around feet
-  const pool = ctx.createRadialGradient(half, half, 0, half, half, half * 0.85);
-  pool.addColorStop(0, `rgba(${r},${g},${b},0.16)`);
-  pool.addColorStop(0.45, `rgba(${r},${g},${b},0.06)`);
-  pool.addColorStop(0.75, `rgba(${r},${g},${b},0.02)`);
-  pool.addColorStop(1, `rgba(${r},${g},${b},0)`);
-  ctx.fillStyle = pool;
-  ctx.fillRect(0, 0, size, size);
-
-  // Outer diffused ring halo
-  const halo = ctx.createRadialGradient(half, half, half * 0.52, half, half, half * 0.78);
+  // Subtle perimeter halo only (leaves center under feet completely clean).
+  const halo = ctx.createRadialGradient(half, half, half * 0.56, half, half, half * 0.76);
   halo.addColorStop(0, `rgba(${r},${g},${b},0)`);
-  halo.addColorStop(0.42, `rgba(${r},${g},${b},0.22)`);
-  halo.addColorStop(0.5, `rgba(${r},${g},${b},0.48)`);
-  halo.addColorStop(0.58, `rgba(${r},${g},${b},0.18)`);
+  halo.addColorStop(0.45, `rgba(${r},${g},${b},0.08)`);
+  halo.addColorStop(0.52, `rgba(${r},${g},${b},0.18)`);
+  halo.addColorStop(0.60, `rgba(${r},${g},${b},0.06)`);
   halo.addColorStop(1, `rgba(${r},${g},${b},0)`);
   ctx.fillStyle = halo;
   ctx.fillRect(0, 0, size, size);
 
-  // Crisp primary specular ring
+  // Delicate primary specular ring
   ctx.beginPath();
-  ctx.arc(half, half, half * 0.65, 0, Math.PI * 2);
-  ctx.strokeStyle = `rgba(${Math.min(255, r + 60)},${Math.min(255, g + 60)},${Math.min(255, b + 60)},0.78)`;
-  ctx.lineWidth = 2.2;
+  ctx.arc(half, half, half * 0.66, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(${Math.min(255, r + 40)},${Math.min(255, g + 40)},${Math.min(255, b + 40)},0.36)`;
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Subtle inner hairline ring
+  // Ultra-faint inner accent hairline
   ctx.beginPath();
-  ctx.arc(half, half, half * 0.50, 0, Math.PI * 2);
-  ctx.strokeStyle = `rgba(${r},${g},${b},0.26)`;
-  ctx.lineWidth = 1.2;
+  ctx.arc(half, half, half * 0.52, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(${r},${g},${b},0.12)`;
+  ctx.lineWidth = 1;
   ctx.stroke();
 
   const texture = new CanvasTexture(canvas);
@@ -209,13 +209,9 @@ function ensureInPlaceWalkClip(clip, scale = 1) {
   return cloned ?? clip;
 }
 
-/** Normalizes the loaded character to target metres tall, centered on X/Z with soles at y = 0. */
-function normalizeCharacterRoot(gltfScene, targetHeightM) {
-  const wrapper = new Group();
-  wrapper.name = "CharacterRoot";
-  wrapper.add(gltfScene);
-
-  gltfScene.traverse((object) => {
+/** Ensures color textures use sRGB colorSpace and meshes cast/receive shadows cleanly. */
+function prepareCharacterMaterials(root) {
+  root.traverse((object) => {
     if (!object.isMesh) return;
     object.castShadow = true;
     object.receiveShadow = true;
@@ -224,28 +220,72 @@ function normalizeCharacterRoot(gltfScene, targetHeightM) {
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     for (const material of materials) {
       if (!material) continue;
-      // Conservative environment reflections keep skin natural rather than plastic-looking.
-      if (typeof material.envMapIntensity === "number") {
-        material.envMapIntensity = Math.min(material.envMapIntensity, 0.72);
+      for (const slot of SRGB_TEXTURE_SLOTS) {
+        const tex = material[slot];
+        if (tex && tex.isTexture && tex.colorSpace !== SRGBColorSpace) {
+          tex.colorSpace = SRGBColorSpace;
+          tex.needsUpdate = true;
+        }
       }
     }
   });
+}
 
-  wrapper.updateMatrixWorld(true);
-  const rawBox = new Box3().setFromObject(gltfScene);
+/**
+ * Computes the accurate world-space bounding box of a (possibly posed) character hierarchy,
+ * calling `SkinnedMesh.computeBoundingBox()` so animated bone transforms are reflected.
+ */
+function computePosedBoundingBox(root) {
+  root.updateMatrixWorld(true);
+  const box = new Box3();
+  const meshBox = new Box3();
+
+  root.traverse((object) => {
+    if (!object.isMesh || !object.visible || !object.geometry) return;
+    if (object.isSkinnedMesh) {
+      object.skeleton?.update();
+      object.computeBoundingBox();
+      if (object.boundingBox && !object.boundingBox.isEmpty()) {
+        meshBox.copy(object.boundingBox).applyMatrix4(object.matrixWorld);
+        box.union(meshBox);
+      }
+      return;
+    }
+    if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
+    if (object.geometry.boundingBox && !object.geometry.boundingBox.isEmpty()) {
+      meshBox.copy(object.geometry.boundingBox).applyMatrix4(object.matrixWorld);
+      box.union(meshBox);
+    }
+  });
+
+  return box;
+}
+
+/** Collects world-space bone positions for head-bone detection. */
+function collectBonePositions(root) {
+  root.updateMatrixWorld(true);
+  const bones = [];
+  const tmp = new Vector3();
+  root.traverse((object) => {
+    if (!object.isBone) return;
+    object.getWorldPosition(tmp);
+    bones.push({ name: object.name, position: [tmp.x, tmp.y, tmp.z] });
+  });
+  return bones;
+}
+
+/** Normalizes the posed character to target metres tall, centered on X/Z with soles at y = 0. */
+function normalizePosedCharacter(wrapper, gltfScene, targetHeightM) {
+  const rawBox = computePosedBoundingBox(wrapper);
   const rawSize = new Vector3();
-  const rawCenter = new Vector3();
   rawBox.getSize(rawSize);
-  rawBox.getCenter(rawCenter);
 
-  let measuredHeight = targetHeightM;
   let appliedScale = 1;
   if (Number.isFinite(rawSize.y) && rawSize.y > 0.001) {
     appliedScale = targetHeightM / rawSize.y;
     gltfScene.scale.multiplyScalar(appliedScale);
-    wrapper.updateMatrixWorld(true);
 
-    const scaledBox = new Box3().setFromObject(gltfScene);
+    const scaledBox = computePosedBoundingBox(wrapper);
     const scaledCenter = new Vector3();
     scaledBox.getCenter(scaledCenter);
     gltfScene.position.x -= scaledCenter.x;
@@ -253,16 +293,16 @@ function normalizeCharacterRoot(gltfScene, targetHeightM) {
     if (Number.isFinite(scaledBox.min.y)) {
       gltfScene.position.y -= scaledBox.min.y;
     }
-    wrapper.updateMatrixWorld(true);
-
-    const finalSize = new Vector3();
-    new Box3().setFromObject(gltfScene).getSize(finalSize);
-    if (Number.isFinite(finalSize.y) && finalSize.y > 0.2) {
-      measuredHeight = finalSize.y;
-    }
   }
 
-  return { wrapper, heightM: measuredHeight, scale: appliedScale };
+  const finalBox = computePosedBoundingBox(wrapper);
+  return {
+    scale: appliedScale,
+    box: {
+      min: [finalBox.min.x, finalBox.min.y, finalBox.min.z],
+      max: [finalBox.max.x, finalBox.max.y, finalBox.max.z],
+    },
+  };
 }
 
 function disposeSceneResources(scene) {
@@ -298,6 +338,7 @@ function disposeSceneResources(scene) {
  *   heightCm?: number,
  *   declaredAnimations?: Array<{ id: string, label: string }>,
  *   reducedMotion?: boolean,
+ *   forceWebGL?: boolean,
  *   ariaLabel?: string,
  *   onProgress?: (progress: object) => void,
  *   onReady?: (info: object) => void,
@@ -331,6 +372,7 @@ export function mountCharacterStage(container, options) {
   let activeViewPreset = "full";
   let cameraPresets = computeCameraPresets(
     Number.isFinite(options.heightCm) ? options.heightCm / 100 : DEFAULT_CHARACTER_HEIGHT_M,
+    STUDIO_FOV,
   );
   let transition = null;
 
@@ -359,6 +401,7 @@ export function mountCharacterStage(container, options) {
       transition = null;
       camera.position.set(targetPosition[0], targetPosition[1], targetPosition[2]);
       controls.target.set(preset.target[0], preset.target[1], preset.target[2]);
+      camera.lookAt(controls.target);
       controls.update();
       return;
     }
@@ -428,10 +471,19 @@ export function mountCharacterStage(container, options) {
       const state = interpolateCameraState(transition.from, transition.to, progress, { reducedMotion });
       camera.position.set(state.position[0], state.position[1], state.position[2]);
       controls.target.set(state.target[0], state.target[1], state.target[2]);
-      if (state.done) transition = null;
+      camera.lookAt(controls.target);
+      if (state.done) {
+        transition = null;
+        // Sync OrbitControls internal spherical state to the exact landed pose without damping drift.
+        const prevDamping = controls.enableDamping;
+        controls.enableDamping = false;
+        controls.update();
+        controls.enableDamping = prevDamping;
+      }
+    } else {
+      controls?.update();
     }
 
-    controls?.update();
     if (mixer) {
       mixer.update(dt);
     }
@@ -466,11 +518,21 @@ export function mountCharacterStage(container, options) {
     try {
       emit("onProgress", { percent: 0, loaded: 0, total: 0, label: "3D 스튜디오 초기화 중" });
 
-      renderer = new WebGPURenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+      const forceWebGL =
+        typeof options.forceWebGL === "boolean"
+          ? options.forceWebGL
+          : shouldForceWebGL(typeof window !== "undefined" ? window.location.search : "");
+
+      renderer = new WebGPURenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: "high-performance",
+        forceWebGL,
+      });
       renderer.setClearColor(0x000000, 0);
       renderer.toneMapping = AgXToneMapping;
-      // Conservative exposure keeps MetaHuman skin tones natural without plastic sheen.
-      renderer.toneMappingExposure = 0.92;
+      // Bright luxury showroom exposure under AgX: luminous natural skin tones & rich Ruby chroma.
+      renderer.toneMappingExposure = 1.28;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = PCFShadowMap;
 
@@ -505,12 +567,12 @@ export function mountCharacterStage(container, options) {
       scene = new Scene();
       envTarget = createStudioEnvironment(renderer);
       scene.environment = envTarget.texture;
-      scene.environmentIntensity = 0.42;
+      scene.environmentIntensity = 0.85;
 
-      // ── 3-point studio lighting + subtle floor bounce ──
+      // ── Bright showroom lighting: key + soft frontal face key + side fill + rim + bounce ──
       const coarse = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
-      const keyLight = new DirectionalLight(0xfff5ea, 1.55);
-      keyLight.position.set(2.2, 3.2, 2.6);
+      const keyLight = new DirectionalLight(0xfff7ef, 2.45);
+      keyLight.position.set(2.0, 2.9, 3.2);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.setScalar(coarse ? 1024 : 2048);
       keyLight.shadow.camera.left = -1.6;
@@ -524,24 +586,30 @@ export function mountCharacterStage(container, options) {
       keyLight.shadow.radius = 3.5;
       scene.add(keyLight);
 
-      const fillLight = new DirectionalLight(0xd8e6ff, 0.55);
-      fillLight.position.set(-2.6, 2.0, 2.0);
+      // Soft front beauty key aimed at upper torso/face lifts facial shadows and keeps uniform color true.
+      const faceKeyLight = new DirectionalLight(0xfff9f4, 1.05);
+      faceKeyLight.position.set(0.25, 1.75, 3.8);
+      faceKeyLight.target.position.set(0, 1.35, 0);
+      scene.add(faceKeyLight, faceKeyLight.target);
+
+      const fillLight = new DirectionalLight(0xe4eeff, 0.95);
+      fillLight.position.set(-2.8, 2.1, 2.4);
       scene.add(fillLight);
 
-      const rimColor = new Color(0xffffff).lerp(new Color(options.accent || "#00d4ff"), 0.22);
-      const rimLight = new DirectionalLight(rimColor, 0.85);
-      rimLight.position.set(-1.5, 2.5, -2.6);
+      const rimColor = new Color(0xffffff).lerp(new Color(options.accent || "#00d4ff"), 0.1);
+      const rimLight = new DirectionalLight(rimColor, 1.15);
+      rimLight.position.set(-1.4, 2.5, -2.6);
       scene.add(rimLight);
 
-      const hemiLight = new HemisphereLight(0xe8eef8, 0x141824, 0.25);
+      const hemiLight = new HemisphereLight(0xf2f5fc, 0x3c4356, 0.65);
       scene.add(hemiLight);
 
-      // ── Showroom floor: soft matte plinth, contact shadow catcher & gate-color reflection ring ──
+      // ── Showroom floor: soft matte plinth, contact shadow catcher & subtle gate-color perimeter ring ──
       floorAlphaTex = createRadialFloorAlphaTexture(256);
       const floorDisc = new Mesh(
         new CircleGeometry(2.5, 64),
         new MeshStandardMaterial({
-          color: 0x0c111f,
+          color: 0x0d1220,
           roughness: 0.88,
           metalness: 0.08,
           transparent: true,
@@ -557,7 +625,7 @@ export function mountCharacterStage(container, options) {
 
       const shadowCatcher = new Mesh(
         new CircleGeometry(2.4, 64),
-        new ShadowMaterial({ opacity: 0.42, transparent: true, depthWrite: false }),
+        new ShadowMaterial({ opacity: 0.36, transparent: true, depthWrite: false }),
       );
       shadowCatcher.rotation.x = -Math.PI / 2;
       shadowCatcher.position.y = 0;
@@ -571,7 +639,7 @@ export function mountCharacterStage(container, options) {
         new MeshBasicMaterial({
           map: ringTex,
           transparent: true,
-          opacity: 0.62,
+          opacity: 0.24,
           blending: AdditiveBlending,
           depthWrite: false,
         }),
@@ -588,20 +656,41 @@ export function mountCharacterStage(container, options) {
       const gltf = await loadGLTF(options.modelUrl, tracker, ktx2Loader);
       if (disposed) return;
 
-      emit("onProgress", { percent: 100, loaded: 0, total: 0, label: "스튜디오 조명 구성 중" });
+      emit("onProgress", { percent: null, loaded: 0, total: 0, label: "스튜디오 조명 구성 중", detail: "캐릭터 배치 및 프레이밍 계산 중" });
+
+      const wrapper = new Group();
+      wrapper.name = "CharacterRoot";
+      wrapper.add(gltf.scene);
+      prepareCharacterMaterials(gltf.scene);
+      scene.add(wrapper);
+
+      // ── Initialize default pose BEFORE measuring posed bounding box & head bone ──
+      const clips = Array.isArray(gltf.animations) ? gltf.animations : [];
+      const clipByName = new Map(clips.map((clip) => [clip.name, clip]));
+      const available = resolveAvailableAnimations(options.declaredAnimations ?? [], clips.map((c) => c.name));
+      const initialAnimId = pickInitialAnimationId(available, "idle");
+
+      if (available.length > 0) {
+        mixer = new AnimationMixer(gltf.scene);
+        if (initialAnimId) {
+          const initialEntry = available.find((entry) => entry.id === initialAnimId);
+          const initialRawClip = initialEntry ? clipByName.get(initialEntry.clipName) : null;
+          if (initialRawClip) {
+            const previewAction = mixer.clipAction(initialRawClip);
+            previewAction.reset().play();
+            mixer.update(0);
+          }
+        }
+      }
 
       const targetHeightM = Number.isFinite(options.heightCm)
         ? options.heightCm / 100
         : DEFAULT_CHARACTER_HEIGHT_M;
-      const { wrapper, heightM, scale: modelScale } = normalizeCharacterRoot(gltf.scene, targetHeightM);
-      scene.add(wrapper);
+      const { scale: modelScale, box: posedBox } = normalizePosedCharacter(wrapper, gltf.scene, targetHeightM);
 
-      // ── Animations ──
-      const clips = Array.isArray(gltf.animations) ? gltf.animations : [];
-      const clipByName = new Map(clips.map((clip) => [clip.name, clip]));
-      const available = resolveAvailableAnimations(options.declaredAnimations ?? [], clips.map((c) => c.name));
-      if (available.length > 0) {
-        mixer = new AnimationMixer(gltf.scene);
+      // Bind final actions (with scale-aware in-place walk clip) after normalization.
+      if (mixer && available.length > 0) {
+        mixer.stopAllAction();
         for (const entry of available) {
           const rawClip = clipByName.get(entry.clipName);
           if (!rawClip) continue;
@@ -610,18 +699,24 @@ export function mountCharacterStage(container, options) {
           action.setLoop(LoopRepeat, Infinity);
           actionsById.set(entry.id, action);
         }
-        const initialId = pickInitialAnimationId(available, "idle");
-        if (initialId && actionsById.has(initialId)) {
-          activeAnimId = initialId;
-          const initialAction = actionsById.get(initialId);
+        if (initialAnimId && actionsById.has(initialAnimId)) {
+          activeAnimId = initialAnimId;
+          const initialAction = actionsById.get(initialAnimId);
           initialAction.reset().play();
           mixer.update(0);
         }
       }
 
+      // Compute head bone world position from the normalized, posed skeleton.
+      const headBone = selectHeadBone(collectBonePositions(wrapper), posedBox);
+      cameraPresets = computeCameraPresetsFromBounds({
+        box: posedBox,
+        headPos: headBone?.position ?? null,
+        fovDeg: STUDIO_FOV,
+      });
+
       // ── Camera & OrbitControls ──
-      cameraPresets = computeCameraPresets(heightM);
-      camera = new PerspectiveCamera(STUDIO_FOV, 1, 0.08, 40);
+      camera = new PerspectiveCamera(STUDIO_FOV, 1, 0.05, 40);
       controls = new OrbitControls(camera, canvas);
       controls.enablePan = false;
       controls.enableDamping = !reducedMotion;
@@ -655,6 +750,33 @@ export function mountCharacterStage(container, options) {
       applyCameraPreset("full", { immediate: true });
       resize();
 
+      // ── Async shader precompilation during loading curtain ──
+      emit("onProgress", {
+        percent: null,
+        loaded: 0,
+        total: 0,
+        label: "셰이더 준비 중",
+        detail: "그래픽 파이프라인 구성 중",
+      });
+      if (typeof renderer.compileAsync === "function") {
+        try {
+          await renderer.compileAsync(scene, camera, null, (event) => {
+            if (disposed) return;
+            const pct = event?.total > 0 ? Math.round((event.loaded / event.total) * 100) : null;
+            emit("onProgress", {
+              percent: pct,
+              loaded: 0,
+              total: 0,
+              label: "셰이더 준비 중",
+              detail: event?.total > 0 ? `${event.loaded} / ${event.total}` : "그래픽 파이프라인 구성 중",
+            });
+          });
+        } catch (compileError) {
+          console.warn("[characters] compileAsync failed; continuing with first-frame compile:", compileError);
+        }
+      }
+      if (disposed) return;
+
       // ── Resize, Intersection, Visibility observers ──
       const resizeObserver = new ResizeObserver(resize);
       resizeObserver.observe(container);
@@ -676,7 +798,7 @@ export function mountCharacterStage(container, options) {
       document.addEventListener("visibilitychange", onVisibility);
       cleanups.push(() => document.removeEventListener("visibilitychange", onVisibility));
 
-      // Render one full frame immediately before fading out the loading overlay
+      // Render one full frame immediately before fading out the loading overlay.
       ready = true;
       renderer.render(scene, camera);
       updateLoop();

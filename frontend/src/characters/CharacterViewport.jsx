@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useMediaQuery, useReducedMotion } from "../spaces/useMediaQuery";
-import { formatLoadProgress } from "./characterViewerLogic";
+import { formatLoadProgress, shouldForceWebGL } from "./characterViewerLogic";
 import { mountCharacterStage } from "./characterStage";
 import styles from "./CharacterViewport.module.css";
 
@@ -39,9 +39,17 @@ const FAILURE_COPY = {
 
 const BACKEND_LABELS = { webgpu: "WebGPU", webgl: "WebGL 2" };
 
-function canRender3D() {
+function readForceWebGLFlag() {
   try {
-    if (typeof navigator !== "undefined" && navigator.gpu) return true;
+    return shouldForceWebGL(typeof window !== "undefined" ? window.location.search : "");
+  } catch {
+    return false;
+  }
+}
+
+function canRender3D(forceWebGL = false) {
+  try {
+    if (!forceWebGL && typeof navigator !== "undefined" && navigator.gpu) return true;
     const canvas = document.createElement("canvas");
     const gl = canvas.getContext("webgl2");
     if (!gl) return false;
@@ -71,7 +79,8 @@ export default function CharacterViewport({
   const reducedMotion = useReducedMotion();
   const coarsePointer = useMediaQuery("(pointer: coarse)");
 
-  const [supported] = useState(canRender3D);
+  const [forceWebGL] = useState(readForceWebGLFlag);
+  const [supported] = useState(() => canRender3D(readForceWebGLFlag()));
   const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false);
   const [failure, setFailure] = useState(null);
@@ -104,6 +113,7 @@ export default function CharacterViewport({
       heightCm,
       declaredAnimations,
       reducedMotion: Boolean(callbacksRef.current.reducedMotion),
+      forceWebGL,
       ariaLabel: `${name} 실시간 3D 캐릭터. 드래그하여 360도 회전하고 스크롤 또는 두 손가락으로 확대·축소할 수 있습니다.`,
       onProgress: (info) => {
         setProgress(info);
@@ -139,7 +149,7 @@ export default function CharacterViewport({
       stage.dispose();
       if (stageRef.current === stage) stageRef.current = null;
     };
-  }, [supported, modelUrl, accent, heightCm, name, declaredAnimations, attempt]);
+  }, [supported, forceWebGL, modelUrl, accent, heightCm, name, declaredAnimations, attempt]);
 
   useEffect(() => {
     stageRef.current?.setReducedMotion(reducedMotion);
