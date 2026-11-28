@@ -1,13 +1,19 @@
-"""Public pixel-streaming proxy (/api/stream): visitor cookie, upstream mapping, no network."""
+"""Pixel-streaming proxy (/api/stream): JWT auth, upstream mapping, no network."""
 import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, create_engine
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+import models  # noqa: F401  (registers every table on SQLModel.metadata)
+from database import get_session
+from models import User
 from rate_limit import limiter
 from routers import ps2_stream
+from services.auth_service import create_access_token
 
 SID = "session_0123456789ab"
 PLAYER = f"https://ps2.twinverse.org?StreamerId={SID}"
@@ -38,20 +44,43 @@ def upstream(monkeypatch):
 
 
 @pytest.fixture
-def client(monkeypatch):
+def engine():
+    eng = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    SQLModel.metadata.create_all(eng)
+    with Session(eng) as s:
+        s.add(User(id=42, username="shipwright", email="s@example.com", hashed_password="x"))
+        s.add(User(id=43, username="gone", email="g@example.com", hashed_password="x", is_active=False))
+        s.commit()
+    return eng
+
+
+def _auth(user_id=42):
+    return {"Authorization": f"Bearer {create_access_token({'sub': user_id})}"}
+
+
+@pytest.fixture
+def client(monkeypatch, engine):
     monkeypatch.setenv("PS2_API_KEY", "test-service-key")
     monkeypatch.setenv("PS2_SVC_URL", "https://spawner.test")
     monkeypatch.delenv("PS2_STREAM_APPS", raising=False)
-    # Secure cookies are not sent back over the test client's http:// origin.
-    monkeypatch.setenv("FRONTEND_URL", "http://localhost:5173")
     limiter.reset()
     app = FastAPI()
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     app.include_router(ps2_stream.router, prefix="/api/stream")
+
+    def _session():
+        with Session(engine) as s:
+            yield s
+
+    app.dependency_overrides[get_session] = _session
     with TestClient(app) as c:
+        c.headers.update(_auth())
         yield c
     limiter.reset()
+
+
+LOGIN_MSG = "로그인한 사용자만 이용할 수 있습니다."
 
 
 def test_missing_key_returns_503(client, upstream, monkeypatch):
@@ -67,58 +96,94 @@ def test_missing_key_returns_503(client, upstream, monkeypatch):
 def test_spawn_forwards_key_and_returns_only_public_fields(client, upstream):
     r = client.post("/api/stream/shipyard/spawn")
     assert r.status_code == 200
-    assert r.json() == {"session_id": SID, "player_url": PLAYER, "status": "starting", "app": "shipyard"}
+    assert r.json() == {"session_id": SID, "player_url": PLAYER, "status": "starting", "app": "shipyard",
+                        "user_name": "shipwright"}
     req = upstream.requests[0]
     assert str(req.url) == "https://spawner.test/api/ps2/svc/spawn"
     assert req.headers["X-PS2-Service-Key"] == "test-service-key"
-    assert req.headers["X-PS2-External-User"].startswith("twinverseai:visitor:")
+    assert req.headers["X-PS2-External-User"] == "twinverseai:user:42"
     assert b'"app":"shipyard"' in req.content.replace(b" ", b"")
     assert "test-service-key" not in r.text
     assert r.headers["cache-control"] == "no-store"
 
 
-def test_cookie_issued_once_and_reused(client, upstream):
-    r1 = client.post("/api/stream/shipyard/spawn")
-    set_cookie = r1.headers["set-cookie"]
-    assert "tv_stream_visitor=" in set_cookie
-    assert "HttpOnly" in set_cookie and "samesite=lax" in set_cookie.lower()
-    assert "Path=/api/stream" in set_cookie
-    assert "Secure" not in set_cookie  # FRONTEND_URL is http://localhost in this fixture
-
-    r2 = client.get(f"/api/stream/shipyard/status/{SID}")
-    assert r2.status_code == 200
-    assert "set-cookie" not in r2.headers
-    users = {req.headers["X-PS2-External-User"] for req in upstream.requests}
-    assert len(users) == 1
-
-
-def test_cookie_is_secure_in_production(client, upstream, monkeypatch):
-    monkeypatch.setenv("FRONTEND_URL", "https://twinverseai.twinverse.org")
-    r = client.post("/api/stream/shipyard/spawn")
-    assert "Secure" in r.headers["set-cookie"]
+def test_requires_login_on_every_session_endpoint(client, upstream):
+    client.headers.pop("Authorization")
+    calls = [
+        client.post("/api/stream/shipyard/spawn"),
+        client.get(f"/api/stream/shipyard/status/{SID}"),
+        client.post(f"/api/stream/shipyard/heartbeat/{SID}"),
+        client.post(f"/api/stream/shipyard/terminate/{SID}"),
+    ]
+    for r in calls:
+        assert r.status_code == 401
+        assert r.json() == {"detail": LOGIN_MSG}
+    assert upstream.requests == []
 
 
-def test_tampered_cookie_is_replaced(client, upstream):
-    visitor = "a" * 32
-    client.cookies.set("tv_stream_visitor", f"{visitor}.{'0' * 64}", path="/api/stream")
+@pytest.mark.parametrize("headers", [
+    {"Authorization": "Bearer not-a-jwt"},
+    {"Authorization": f"Bearer {create_access_token({'sub': 999})}"},
+    {"Authorization": f"Bearer {create_access_token({'sub': 43})}"},
+])
+def test_invalid_user_or_token_is_401(client, upstream, headers):
+    client.headers.pop("Authorization")
+    r = client.post("/api/stream/shipyard/spawn", headers=headers)
+    assert r.status_code == 401 and r.json() == {"detail": LOGIN_MSG}
+    assert upstream.requests == []
+
+
+def test_health_stays_public(client, upstream):
+    client.headers.pop("Authorization")
+    upstream.handler = lambda req: httpx.Response(200, json={"available": True, "active_instances": 0,
+                                                             "max_instances": 3})
+    assert client.get("/api/stream/health").status_code == 200
+
+
+def test_owner_is_user_id_and_no_cookie(client, upstream):
     r = client.post("/api/stream/shipyard/spawn")
     assert r.status_code == 200
-    assert "tv_stream_visitor=" in r.headers["set-cookie"]
-    sent = upstream.requests[0].headers["X-PS2-External-User"]
-    assert sent != f"twinverseai:visitor:{visitor}"
-
-    client.cookies.clear()
-    client.cookies.set("tv_stream_visitor", "garbage", path="/api/stream")
-    r = client.post("/api/stream/shipyard/spawn")
-    assert "tv_stream_visitor=" in r.headers["set-cookie"]
-
-
-def test_valid_signed_cookie_is_accepted(client, upstream):
-    visitor = "b" * 32
-    client.cookies.set("tv_stream_visitor", f"{visitor}.{ps2_stream._sign(visitor)}", path="/api/stream")
-    r = client.post("/api/stream/shipyard/spawn")
+    assert upstream.requests[0].headers["X-PS2-External-User"] == "twinverseai:user:42"
     assert "set-cookie" not in r.headers
-    assert upstream.requests[0].headers["X-PS2-External-User"] == f"twinverseai:visitor:{visitor}"
+    client.get(f"/api/stream/shipyard/status/{SID}")
+    assert upstream.requests[1].headers["X-PS2-External-User"] == "twinverseai:user:42"
+
+
+def test_terminate_with_beacon_body_token(client, upstream):
+    upstream.handler = lambda req: httpx.Response(200, json=_record("stopped"))
+    client.headers.pop("Authorization")
+    token = create_access_token({"sub": 42})
+    url = f"/api/stream/shipyard/terminate/{SID}"
+    for kwargs in (
+        {"content": f'{{"token": "{token}"}}', "headers": {"Content-Type": "text/plain;charset=UTF-8"}},
+        {"json": {"token": token}},
+        {"content": f"token={token}", "headers": {"Content-Type": "application/x-www-form-urlencoded"}},
+    ):
+        r = client.post(url, **kwargs)
+        assert r.status_code == 200 and r.json()["status"] == "stopped"
+    assert all(req.headers["X-PS2-External-User"] == "twinverseai:user:42" for req in upstream.requests)
+
+
+def test_terminate_with_bad_beacon_token_is_401(client, upstream):
+    client.headers.pop("Authorization")
+    url = f"/api/stream/shipyard/terminate/{SID}"
+    for body in ('{"token": "bogus"}', "bye", "", '{"token": 5}', "token="):
+        r = client.post(url, content=body, headers={"Content-Type": "text/plain"})
+        assert r.status_code == 401 and r.json() == {"detail": LOGIN_MSG}
+    assert upstream.requests == []
+
+
+def test_beacon_token_not_accepted_on_other_endpoints(client, upstream):
+    client.headers.pop("Authorization")
+    token = create_access_token({"sub": 42})
+    r = client.post("/api/stream/shipyard/spawn", json={"token": token})
+    assert r.status_code == 401
+    assert upstream.requests == []
+
+
+def test_spawn_returns_user_name_only_on_spawn(client, upstream):
+    assert client.post("/api/stream/shipyard/spawn").json()["user_name"] == "shipwright"
+    assert "user_name" not in client.get(f"/api/stream/shipyard/status/{SID}").json()
 
 
 def test_max_instances_maps_to_korean_503(client, upstream):
@@ -127,8 +192,6 @@ def test_max_instances_maps_to_korean_503(client, upstream):
     r = client.post("/api/stream/shipyard/spawn")
     assert r.status_code == 503
     assert r.json()["detail"] == "지금은 동시 접속이 모두 사용 중입니다(최대 3). 잠시 후 다시 시도해 주세요."
-    # The visitor cookie is still issued so the retry keeps the same identity.
-    assert "tv_stream_visitor=" in r.headers["set-cookie"]
 
 
 def test_other_upstream_503_is_502(client, upstream):

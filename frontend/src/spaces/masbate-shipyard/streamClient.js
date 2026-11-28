@@ -1,8 +1,10 @@
 /**
- * Browser side of the public pixel-streaming launcher (/api/stream/*).
- * Same-origin relative URLs; the visitor is identified by an httpOnly cookie the backend sets,
- * so every call sends credentials. Plain functions only (no React, no three.js).
+ * Browser side of the pixel-streaming launcher (/api/stream/*), for logged-in users only.
+ * Same-origin relative URLs; every session call sends the site's JWT as `Authorization: Bearer`.
+ * navigator.sendBeacon cannot set headers, so terminate puts the token in the request body.
+ * Plain functions only (no React, no three.js).
  */
+import { readToken } from "../../services/session";
 
 export const STREAM_APP = "shipyard";
 export const STREAM_BASE = "/api/stream";
@@ -12,6 +14,8 @@ export const START_TIMEOUT_S = 120;
 
 const SESSION_RE = /^session_[0-9a-f]{12}$/;
 
+export const STREAM_PAGE_PATH = "/product/3d-space/masbate-shipyard/stream";
+export const MSG_LOGIN_REQUIRED = "로그인한 사용자만 이용할 수 있습니다.";
 export const MSG_NETWORK = "서버에 연결하지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.";
 export const MSG_NOT_CONFIGURED = "픽셀 스트리밍이 아직 설정되지 않았습니다.";
 export const MSG_ENDED = "스트리밍 세션이 종료되었습니다. 다시 시작해 주세요.";
@@ -40,10 +44,21 @@ export function errorMessage(status, body) {
   return MSG_NETWORK;
 }
 
-async function request(method, url) {
+/** Login page URL that returns the user to the stream page afterwards. */
+export function loginUrl(next = STREAM_PAGE_PATH) {
+  return `/login?next=${encodeURIComponent(next)}`;
+}
+
+async function request(method, url, { auth = true } = {}) {
+  const headers = { Accept: "application/json" };
+  if (auth) {
+    const token = readToken();
+    if (!token) throw new StreamRequestError(401, MSG_LOGIN_REQUIRED);
+    headers.Authorization = `Bearer ${token}`;
+  }
   let res;
   try {
-    res = await fetch(url, { method, credentials: "include", headers: { Accept: "application/json" }, cache: "no-store" });
+    res = await fetch(url, { method, headers, cache: "no-store" });
   } catch {
     throw new StreamRequestError(0, MSG_NETWORK);
   }
@@ -57,12 +72,12 @@ async function request(method, url) {
   return body;
 }
 
-export const fetchHealth = () => request("GET", `${STREAM_BASE}/health`);
+export const fetchHealth = () => request("GET", `${STREAM_BASE}/health`, { auth: false });
 export const spawnSession = () => request("POST", streamUrl("spawn"));
 export const getStatus = (sessionId) => request("GET", streamUrl("status", sessionId));
 export const sendHeartbeat = (sessionId) => request("POST", streamUrl("heartbeat", sessionId));
 
-/** Best-effort terminate that survives page unload (sendBeacon, falling back to a keepalive fetch). */
+/** Best-effort terminate that survives page unload (sendBeacon with the token in the body, else a keepalive fetch). */
 export function terminateSession(sessionId) {
   let url;
   try {
@@ -70,13 +85,16 @@ export function terminateSession(sessionId) {
   } catch {
     return;
   }
+  const token = readToken();
+  if (!token) return;
   try {
-    if (typeof navigator !== "undefined" && navigator.sendBeacon?.(url)) return;
+    const body = new Blob([JSON.stringify({ token })], { type: "text/plain;charset=UTF-8" });
+    if (typeof navigator !== "undefined" && navigator.sendBeacon?.(url, body)) return;
   } catch {
     // Fall through to fetch.
   }
   try {
-    fetch(url, { method: "POST", credentials: "include", keepalive: true }).catch(() => {});
+    fetch(url, { method: "POST", headers: { Authorization: `Bearer ${token}` }, keepalive: true }).catch(() => {});
   } catch {
     // Nothing else to try; the server stops the session ~90 s after the last heartbeat.
   }

@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MSG_ENDED,
   MSG_NETWORK,
   StreamRequestError,
   errorMessage,
+  fetchHealth,
   isInternalPath,
+  loginUrl,
+  MSG_LOGIN_REQUIRED,
   spawnSession,
   streamUrl,
   terminateSession,
@@ -12,6 +15,10 @@ import {
 import { SHIPYARD_OPTIONS } from "./options";
 
 const SID = "session_0123456789ab";
+
+beforeEach(() => {
+  vi.stubGlobal("localStorage", { getItem: (k) => (k === "token" ? "jwt-abc" : null) });
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -47,7 +54,7 @@ describe("errorMessage", () => {
 });
 
 describe("requests", () => {
-  it("sends credentials and surfaces the server's Korean error", async () => {
+  it("sends the Bearer token and surfaces the server's Korean error", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,
       status: 503,
@@ -55,7 +62,12 @@ describe("requests", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     await expect(spawnSession()).rejects.toMatchObject({ status: 503, message: "픽셀 스트리밍이 아직 설정되지 않았습니다." });
-    expect(fetchMock).toHaveBeenCalledWith("/api/stream/shipyard/spawn", expect.objectContaining({ method: "POST", credentials: "include" }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/stream/shipyard/spawn", expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ Authorization: "Bearer jwt-abc" }),
+      }),
+    );
+    expect(fetchMock.mock.calls[0][1]).not.toHaveProperty("credentials");
   });
 
   it("turns a failed fetch into a network error", async () => {
@@ -66,22 +78,57 @@ describe("requests", () => {
     expect(error.message).toBe(MSG_NETWORK);
   });
 
-  it("terminates with sendBeacon when available", () => {
+  it("rejects with 401 and never calls fetch when not logged in", async () => {
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(spawnSession()).rejects.toMatchObject({ status: 401, message: MSG_LOGIN_REQUIRED });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps health public (no Authorization header)", async () => {
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ configured: true }) });
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchHealth();
+    expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty("Authorization");
+  });
+
+  it("terminates with sendBeacon carrying the token in the body", async () => {
     const sendBeacon = vi.fn().mockReturnValue(true);
     const fetchMock = vi.fn();
     vi.stubGlobal("navigator", { sendBeacon });
     vi.stubGlobal("fetch", fetchMock);
     terminateSession(SID);
-    expect(sendBeacon).toHaveBeenCalledWith(`/api/stream/shipyard/terminate/${SID}`);
+    const [url, body] = sendBeacon.mock.calls[0];
+    expect(url).toBe(`/api/stream/shipyard/terminate/${SID}`);
+    expect(JSON.parse(await body.text())).toEqual({ token: "jwt-abc" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("falls back to a keepalive fetch when sendBeacon is refused", () => {
+  it("falls back to a keepalive fetch with the Bearer header when sendBeacon is refused", () => {
     vi.stubGlobal("navigator", { sendBeacon: vi.fn().mockReturnValue(false) });
     const fetchMock = vi.fn().mockResolvedValue({});
     vi.stubGlobal("fetch", fetchMock);
     terminateSession(SID);
-    expect(fetchMock).toHaveBeenCalledWith(`/api/stream/shipyard/terminate/${SID}`, expect.objectContaining({ keepalive: true }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/stream/shipyard/terminate/${SID}`,
+      expect.objectContaining({ keepalive: true, headers: { Authorization: "Bearer jwt-abc" } }),
+    );
+  });
+
+  it("does nothing on terminate without a token", () => {
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    const sendBeacon = vi.fn();
+    vi.stubGlobal("navigator", { sendBeacon });
+    terminateSession(SID);
+    expect(sendBeacon).not.toHaveBeenCalled();
+  });
+});
+
+describe("loginUrl", () => {
+  it("returns to the stream page after login", () => {
+    expect(loginUrl()).toBe("/login?next=%2Fproduct%2F3d-space%2Fmasbate-shipyard%2Fstream");
   });
 });
 

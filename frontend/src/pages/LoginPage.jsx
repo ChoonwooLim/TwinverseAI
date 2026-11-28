@@ -1,10 +1,19 @@
 import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import api from "../services/api";
 import { storeSession } from "../services/session";
 import styles from "./LoginPage.module.css";
 
+/** Same-site return path from ?next=, or null (blocks external and protocol-relative URLs). */
+function safeNext(value) {
+  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//") && !value.includes("\\")
+    ? value
+    : null;
+}
+
 export default function LoginPage() {
+  const [searchParams] = useSearchParams();
+  const next = safeNext(searchParams.get("next"));
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -18,9 +27,9 @@ export default function LoginPage() {
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) {
-      navigate("/", { replace: true });
+      navigate(next ?? "/", { replace: true });
     }
-  }, [navigate]);
+  }, [navigate, next]);
 
   const resetForm = () => {
     setUsername("");
@@ -41,7 +50,7 @@ export default function LoginPage() {
       // withCredentials lets the HttpOnly device cookie land even when the API is on another origin.
       const { data } = await api.post(endpoint, body, { withCredentials: true });
       storeSession(data, { remember });
-      navigate(data.user.role === "admin" || data.user.role === "superadmin" ? "/admin" : "/");
+      navigate(next ?? (data.user.role === "admin" || data.user.role === "superadmin" ? "/admin" : "/"));
     } catch (err) {
       const msg = err.response?.data?.detail;
       setError(mode === "login"

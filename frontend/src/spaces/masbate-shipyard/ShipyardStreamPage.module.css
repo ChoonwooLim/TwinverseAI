@@ -120,6 +120,10 @@
 }
 
 .startButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
   min-width: 8rem;
   color: #07131a;
   background: var(--neon-cyan, #00d4ff);

@@ -1,22 +1,25 @@
 /**
- * Public pixel-streaming page for the Masbate graving-dock shipyard.
- * Each visitor gets their own Unreal Engine session on the GPU server (spawned through the
+ * Pixel-streaming page for the Masbate graving-dock shipyard (logged-in users only).
+ * Each user gets their own Unreal Engine session on the GPU server (spawned through the
  * backend's /api/stream proxy), shown in an iframe. The session is kept alive with heartbeats and
  * terminated when the visitor leaves. Main-bundle module: imports no three.js.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { readToken } from "../../services/session";
 import product from "../../pages/product/Product.module.css";
 import viewer from "../../pages/product/SpaceViewer.module.css";
 import styles from "./ShipyardStreamPage.module.css";
 import {
   HEARTBEAT_INTERVAL_MS,
   MSG_ENDED,
+  MSG_LOGIN_REQUIRED,
   MSG_NOT_CONFIGURED,
   MSG_TIMEOUT,
   POLL_INTERVAL_MS,
   START_TIMEOUT_S,
   fetchHealth,
+  loginUrl,
   getStatus,
   sendHeartbeat,
   spawnSession,
@@ -41,7 +44,44 @@ function HealthLine({ health }) {
   );
 }
 
+/** Not-logged-in gate: short message, then redirect to /login with a return path. */
+function LoginGate() {
+  const [go, setGo] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setGo(true), 2500);
+    return () => clearTimeout(id);
+  }, []);
+  if (go) return <Navigate to={loginUrl()} replace />;
+  return (
+    <div className={`${product.page} ${viewer.page} ${styles.page}`}>
+      <header className={`${product.pageHeader} ${viewer.header}`}>
+        <span className={product.overline}>Product · 3D 공간 · 픽셀 스트리밍</span>
+        <h1 className={product.title}>그레이빙 도크 조선소 — 픽셀 스트리밍</h1>
+      </header>
+      <section className={styles.stage} aria-label="로그인 필요">
+        <div className={styles.frame}>
+          <div className={styles.panel}>
+            <div className={styles.statusBlock} role="status">
+              <p className={styles.panelTitle}>{MSG_LOGIN_REQUIRED}</p>
+              <p className={styles.panelText}>잠시 후 로그인 화면으로 이동합니다. 로그인하면 이 화면으로 돌아옵니다.</p>
+              <Link to={loginUrl()} className={styles.startButton}>
+                로그인하러 가기
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+      <Link to={SPACE_PATH} className={product.textLink}>조선소 3D 뷰어로 돌아가기</Link>
+    </div>
+  );
+}
+
 export default function ShipyardStreamPage() {
+  if (!readToken()) return <LoginGate />;
+  return <StreamSession />;
+}
+
+function StreamSession() {
   const navigate = useNavigate();
   const frameRef = useRef(null);
   const sessionRef = useRef(null);
@@ -125,6 +165,7 @@ export default function ShipyardStreamPage() {
         }
       } catch (e) {
         if (alive && e.status === 404) fail(MSG_ENDED);
+        else if (alive && e.status === 401) fail(MSG_LOGIN_REQUIRED);
         // Transient errors: keep polling until the timeout.
       }
     }, POLL_INTERVAL_MS);
@@ -180,7 +221,9 @@ export default function ShipyardStreamPage() {
       if (record.status === "running") setPhase("running");
       else if (record.status === "stopped") fail(MSG_ENDED);
     } catch (e) {
-      if (mountedRef.current) fail(e.message);
+      if (!mountedRef.current) return;
+      if (e.status === 401) navigate(loginUrl(), { replace: true });
+      else fail(e.message);
     }
   };
 
@@ -213,7 +256,7 @@ export default function ShipyardStreamPage() {
         <span className={product.overline}>Product · 3D 공간 · 픽셀 스트리밍</span>
         <h1 className={product.title}>그레이빙 도크 조선소 — 픽셀 스트리밍</h1>
         <ul className={styles.notes}>
-          <li>서버 GPU에서 Unreal Engine 5.8 고화질로 실행해 영상으로 보냅니다.</li>
+          <li>서버 GPU에서 Unreal Engine 5.8 고화질로 실행해 영상으로 보냅니다. 로그인한 사용자만 이용할 수 있습니다.</li>
           <li>접속자마다 별도로 실행되며, 동시에 최대 3명까지 이용할 수 있습니다. 나가면 자동으로 종료됩니다.</li>
           <li>개념 모델 · 실측·설계 아님</li>
         </ul>

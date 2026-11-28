@@ -6,6 +6,7 @@
  *   url:      download link or launch page (used only when live)
  *   fileSize: human-readable size shown next to a live download, e.g. "2.4 GB"
  *   sha256:   checksum shown next to a live download (hex)
+ *   badge:    optional small label next to the status (e.g. "로그인 필요")
  *   note:     short requirement / explanation line (always shown)
  * Main-bundle module: plain data only.
  */
@@ -27,6 +28,7 @@ export const SHIPYARD_OPTIONS = {
     url: "/product/3d-space/masbate-shipyard/stream",
     fileSize: "",
     sha256: "",
+    badge: "로그인 필요",
     note: "서버 GPU에서 렌더링한 영상을 브라우저로 받아 보는 방식입니다. 설치 없이 고화질로 볼 수 있습니다.",
   },
   ueWeb: {

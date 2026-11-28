@@ -86,6 +86,7 @@ function OptionCard({ option }) {
         <span className={local.status} data-status={live ? "live" : "soon"}>
           {live ? "이용 가능" : "준비 중"}
         </span>
+        {option.badge && <span className={local.optionBadge}>{option.badge}</span>}
       </div>
       <p className={local.optionNote}>{option.note}</p>
       {live && (
