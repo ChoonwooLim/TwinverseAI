@@ -103,6 +103,7 @@ def test_spawn_forwards_key_and_returns_only_public_fields(client, upstream):
     assert req.headers["X-PS2-Service-Key"] == "test-service-key"
     assert req.headers["X-PS2-External-User"] == "twinverseai:user:42"
     assert b'"app":"shipyard"' in req.content.replace(b" ", b"")
+    assert b'"user_name":"shipwright"' in req.content.replace(b" ", b"")
     assert "test-service-key" not in r.text
     assert r.headers["cache-control"] == "no-store"
 
