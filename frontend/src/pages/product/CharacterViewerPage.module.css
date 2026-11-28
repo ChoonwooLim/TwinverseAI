@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════
-   Character Viewer Page — Showroom Split Layout
+   Character Viewer Page — MetaHuman Showroom Split
    ═══════════════════════════════════════════════ */
 
 .page {
@@ -57,7 +57,7 @@
   color: var(--text-tertiary, #888888);
 }
 
-/* ── Split Grid: Viewport Left + Info Panel Right ── */
+/* ── Split Grid: Stream Viewport Left + Control/Info Panel Right ── */
 
 .layout {
   display: grid;
@@ -71,17 +71,17 @@
   min-width: 0;
 }
 
-/* ── Right Info Panel ── */
+/* ── Right Info & Controls Panel ── */
 
 .panel {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-5, 1.25rem);
+  gap: var(--sp-4, 1rem);
   min-width: 0;
-  padding: var(--sp-6, 1.5rem);
+  padding: var(--sp-5, 1.25rem);
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--char-accent) 9%, rgba(255, 255, 255, 0.04)) 0%, rgba(255, 255, 255, 0.025) 40%);
+    linear-gradient(180deg, color-mix(in srgb, var(--char-accent) 9%, rgba(255, 255, 255, 0.04)) 0%, rgba(255, 255, 255, 0.025) 38%);
   border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
   border-radius: var(--radius-lg, 15px);
   overflow: hidden;
@@ -97,6 +97,118 @@
   background: linear-gradient(90deg, transparent, var(--char-accent), transparent);
   opacity: 0.85;
 }
+
+.blockHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2, 0.5rem);
+}
+
+.blockTitle {
+  font-family: var(--font-display, "Noto Sans KR"), sans-serif;
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #888888);
+  margin: 0;
+}
+
+.blockHint {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #34d399;
+}
+
+/* ── 5-Guide Portrait Switcher Strip ── */
+
+.switcherBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-bottom: var(--sp-3, 0.75rem);
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  min-width: 0;
+}
+
+.chipRow {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.chipRow li {
+  min-width: 0;
+}
+
+.faceChip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  padding: 0.38rem 0.2rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--radius-sm, 8px);
+  color: var(--text-secondary, #cbd5e1);
+  cursor: pointer;
+}
+
+.faceChip:hover {
+  color: #ffffff;
+  border-color: color-mix(in srgb, var(--item-accent, #00d4ff) 55%, rgba(255, 255, 255, 0.22));
+}
+
+.faceChip[aria-current="page"] {
+  color: #ffffff;
+  background: color-mix(in srgb, var(--item-accent, #00d4ff) 20%, rgba(15, 20, 42, 0.92));
+  border-color: color-mix(in srgb, var(--item-accent, #00d4ff) 78%, #ffffff);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--item-accent, #00d4ff) 24%, transparent);
+}
+
+.faceAvatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #0b1122;
+  border: 1.5px solid color-mix(in srgb, var(--item-accent, #00d4ff) 55%, rgba(255, 255, 255, 0.16));
+  flex-shrink: 0;
+}
+
+.faceAvatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.faceInitial {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.faceName {
+  font-family: var(--font-body, "Inter"), sans-serif;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* ── Identity ── */
 
 .identity {
   display: flex;
@@ -132,11 +244,11 @@
 
 .name {
   font-family: var(--font-display, "Noto Sans KR"), sans-serif;
-  font-size: clamp(1.65rem, 2.6vw, 2.2rem);
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
   font-weight: 700;
   line-height: 1.2;
   color: var(--text-primary, #ffffff);
-  margin: var(--sp-1, 0.25rem) 0 0;
+  margin: 0.1rem 0 0;
   word-break: keep-all;
 }
 
@@ -154,82 +266,131 @@
   font-family: var(--font-body, "Inter"), sans-serif;
   font-size: var(--text-sm, 0.85rem);
   color: var(--text-secondary, #cccccc);
-  line-height: 1.65;
+  line-height: 1.6;
   margin: 0;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
 
-/* ── Motion Controls Section ── */
+/* ── Admin Source Download Card ── */
 
-.motionBlock {
+.sourceCard {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3, 0.75rem);
-  padding-top: var(--sp-4, 1rem);
-  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  gap: 0.55rem;
+  padding: var(--sp-4, 1rem);
+  border-radius: var(--radius-md, 10px);
+  background: color-mix(in srgb, var(--char-accent) 8%, rgba(8, 13, 28, 0.85));
+  border: 1px solid color-mix(in srgb, var(--char-accent) 34%, rgba(255, 255, 255, 0.12));
+  scroll-margin-top: 5rem;
 }
 
-.blockHeader {
+.sourceHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2, 0.5rem);
 }
 
-.blockTitle {
-  font-family: var(--font-display, "Noto Sans KR"), sans-serif;
-  font-size: var(--text-xs, 0.75rem);
+.adminPill {
+  padding: 0.14rem 0.55rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-tertiary, #888888);
+  color: color-mix(in srgb, var(--char-accent) 60%, #ffffff);
+  background: color-mix(in srgb, var(--char-accent) 18%, rgba(255, 255, 255, 0.04));
+  border: 1px solid color-mix(in srgb, var(--char-accent) 45%, rgba(255, 255, 255, 0.14));
+  border-radius: 100px;
+}
+
+.sourceTitle {
   margin: 0;
+  font-family: var(--font-display, "Noto Sans KR"), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  font-weight: 700;
+  color: #ffffff;
 }
 
-.blockHint {
+.sourceMetaRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
   font-size: var(--text-xs, 0.75rem);
-  color: var(--text-tertiary, #888888);
 }
 
-.motionGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-2, 0.5rem);
+.sourceSize {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--char-accent) 62%, #ffffff);
 }
 
-.motionButton {
+.sourceFilename {
+  font-family: "JetBrains Mono", "Fira Code", monospace;
+  font-size: 0.7rem;
+  color: var(--text-tertiary, #94a3b8);
+  overflow-wrap: anywhere;
+}
+
+.sourceNote,
+.sourceInstall {
+  margin: 0;
+  font-size: var(--text-xs, 0.75rem);
+  line-height: 1.55;
+  color: var(--text-secondary, #cbd5e1);
+  word-break: keep-all;
+}
+
+.sourceInstall code {
+  padding: 0.05rem 0.3rem;
+  font-size: 0.92em;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  color: #ffffff;
+}
+
+.sourceError {
+  margin: 0;
+  padding: 0.45rem 0.65rem;
+  font-size: var(--text-xs, 0.75rem);
+  line-height: 1.5;
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  border-radius: var(--radius-sm, 6px);
+  word-break: keep-all;
+}
+
+.sourceButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.45rem;
   min-height: 42px;
-  padding: 0 var(--sp-3, 0.75rem);
+  margin-top: 0.2rem;
+  padding: 0 var(--sp-4, 1rem);
   font-family: var(--font-body, "Inter"), sans-serif;
-  font-size: var(--text-sm, 0.85rem);
-  font-weight: 600;
-  color: var(--text-secondary, #cccccc);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 700;
+  color: #ffffff;
+  background: color-mix(in srgb, var(--char-accent) 68%, #0f172a);
+  border: 1px solid color-mix(in srgb, var(--char-accent) 78%, rgba(255, 255, 255, 0.25));
   border-radius: var(--radius-sm, 6px);
   cursor: pointer;
 }
 
-.motionButton:hover:not(:disabled) {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
-  border-color: color-mix(in srgb, var(--char-accent) 45%, rgba(255, 255, 255, 0.2));
+.sourceButton:hover:not(:disabled) {
+  filter: brightness(1.1);
 }
 
-.motionButton[aria-pressed="true"] {
-  color: #ffffff;
-  background: color-mix(in srgb, var(--char-accent) 30%, rgba(15, 20, 42, 0.92));
-  border-color: color-mix(in srgb, var(--char-accent) 82%, #ffffff);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--char-accent) 28%, transparent);
-}
-
-.motionButton:disabled {
-  opacity: 0.45;
+.sourceButton:disabled {
+  opacity: 0.48;
   cursor: not-allowed;
+}
+
+.sourceIcon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
 }
 
 /* ── Profile Details ── */
@@ -284,75 +445,11 @@
   background: rgba(255, 255, 255, 0.03);
 }
 
-/* ── Other Guides Quick Switcher ── */
-
-.rosterSection {
-  margin-top: var(--sp-8, 2rem);
-  padding-top: var(--sp-6, 1.5rem);
-  border-top: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
-}
-
-.rosterTitle {
-  font-family: var(--font-display, "Noto Sans KR"), sans-serif;
-  font-size: var(--text-sm, 0.85rem);
-  font-weight: 700;
-  color: var(--text-secondary, #cccccc);
-  margin: 0 0 var(--sp-3, 0.75rem);
-}
-
-.rosterList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2, 0.5rem);
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.rosterLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 40px;
-  padding: 0 0.9rem;
-  font-size: var(--text-sm, 0.85rem);
-  font-weight: 500;
-  color: var(--text-secondary, #cccccc);
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
-  border-radius: 100px;
-  text-decoration: none;
-}
-
-.rosterLink:hover {
-  color: #ffffff;
-  border-color: color-mix(in srgb, var(--item-accent, #00d4ff) 55%, rgba(255, 255, 255, 0.2));
-}
-
-.rosterLink[aria-current="page"] {
-  color: #ffffff;
-  background: color-mix(in srgb, var(--item-accent, #00d4ff) 20%, rgba(15, 20, 42, 0.9));
-  border-color: color-mix(in srgb, var(--item-accent, #00d4ff) 75%, #ffffff);
-}
-
-.rosterDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--item-accent, #00d4ff);
-  flex-shrink: 0;
-}
-
-.rosterMeta {
-  font-size: var(--text-xs, 0.75rem);
-  color: var(--text-tertiary, #888888);
-}
-
 /* ── Desktop Split Breakpoint ── */
 
-@media (min-width: 900px) {
+@media (min-width: 960px) {
   .layout {
-    grid-template-columns: minmax(0, 1fr) minmax(276px, 324px);
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
     gap: var(--sp-6, 1.5rem);
   }
 }
@@ -365,12 +462,17 @@
   .topBar {
     margin-bottom: var(--sp-4, 1rem);
   }
+
+  .faceAvatar {
+    width: 30px;
+    height: 30px;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .backLink,
-  .motionButton,
-  .rosterLink {
-    transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  .faceChip,
+  .sourceButton {
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, filter 140ms ease;
   }
 }

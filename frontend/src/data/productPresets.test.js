@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { PRESET_CATEGORIES, findPreset, findPresetCategory } from "./productPresets";
-import { ASPECT_PATTERN, MEDIA_ACCESS, MEDIA_FILE_PATTERN, presetMediaUrl } from "./presetMedia";
+import { ASPECT_PATTERN, MEDIA_ACCESS, MEDIA_FILE_PATTERN } from "./presetMedia";
 import { hasSpaceScene } from "../spaces/registry";
 
 const FRONTEND_DIR = fileURLToPath(new URL("../../", import.meta.url));
@@ -195,13 +195,13 @@ describe("preset detail records", () => {
   });
 });
 
-describe("character 3D presets", () => {
+describe("character showroom presets", () => {
   const EXPECTED_GUIDES = [
-    ["crypworld-guide-jia", "지아", "아시아", "Ruby"],
-    ["crypworld-guide-luna", "루나", "유럽", "Amethyst"],
-    ["crypworld-guide-arin", "아린", "아프리카", "Rose"],
-    ["crypworld-guide-doyeon", "도연", "아메리카(라틴)", "Sapphire"],
-    ["crypworld-guide-sera", "세라", "오세아니아(태평양)", "Emerald"],
+    ["crypworld-guide-jia", "jia", "지아", "아시아", "Ruby"],
+    ["crypworld-guide-luna", "luna", "루나", "유럽", "Amethyst"],
+    ["crypworld-guide-arin", "arin", "아린", "아프리카", "Rose"],
+    ["crypworld-guide-doyeon", "doyeon", "도연", "아메리카(라틴)", "Sapphire"],
+    ["crypworld-guide-sera", "sera", "세라", "오세아니아(태평양)", "Emerald"],
   ];
 
   it("registers the five CrypWorld Sky Plaza guides in the character category", () => {
@@ -210,37 +210,42 @@ describe("character 3D presets", () => {
     expect(category.items.map((item) => item.id)).toEqual(EXPECTED_GUIDES.map(([id]) => id));
   });
 
-  it("uses valid model definitions, media file names, public URLs, and animation sets", () => {
-    for (const [id, name, region, gateColorName] of EXPECTED_GUIDES) {
+  it("uses valid MetaHuman showroom streaming config and admin source descriptors (no GLB model field)", () => {
+    for (const [id, shortId, name, region, gateColorName] of EXPECTED_GUIDES) {
       const item = findPreset("character", id);
       expect(item).toBeTruthy();
       expect(item.id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
       expect(item.name).toBe(name);
       expect(item.tool).toBe("Unreal Engine 5.8 MetaHuman");
       expect(item.tags).toEqual(["메타휴먼", "크립월드", region, gateColorName]);
+      expect(item.character?.shortId).toBe(shortId);
       expect(item.character?.region).toBe(region);
       expect(item.character?.gateColorName).toBe(gateColorName);
       expect(item.character?.gate).toBeTruthy();
       expect(item.character?.personality).toBeTruthy();
       expect(item.character?.uniform).toBeTruthy();
+      expect(item.character?.heightCm).toBeGreaterThan(150);
 
-      expect(item.model).toBeTruthy();
-      expect(item.model.file).toMatch(MEDIA_FILE_PATTERN);
-      expect(MEDIA_ACCESS).toContain(item.model.access);
-      expect(item.model.access).toBe("public");
-      expect(presetMediaUrl(item.id, item.model.file, item.model.access)).toBe(`/uploads/presets/${id}/guide.glb`);
-      expect(item.model.accent).toMatch(/^#[0-9a-fA-F]{6}$/);
-      expect(item.model.animations.map((a) => a.id)).toEqual(["idle", "greet", "listen", "walk"]);
-      for (const anim of item.model.animations) {
-        expect(anim.label).toBeTruthy();
-      }
+      expect(item.model).toBeUndefined();
+      expect(item.showroom).toBeTruthy();
+      expect(item.showroom.app).toBe("mhshowroom");
+      expect(item.showroom.id).toBe(shortId);
+      expect(item.showroom.accent).toMatch(/^#[0-9a-fA-F]{6}$/);
+
+      expect(item.source).toBeTruthy();
+      expect(typeof item.source).toBe("object");
+      expect(item.source.file).toBe("source.zip");
+      expect(item.source.file).toMatch(MEDIA_FILE_PATTERN);
+      expect(item.source.access).toBe("admin");
+      expect(item.source.label).toBeTruthy();
     }
   });
 
-  it("keeps model presets exclusively inside the character category", () => {
+  it("keeps showroom presets exclusively inside the character category", () => {
     for (const category of PRESET_CATEGORIES) {
       for (const item of category.items) {
-        if (item.model === undefined) continue;
+        expect(item.model).toBeUndefined();
+        if (item.showroom === undefined) continue;
         expect(category.slug).toBe("character");
       }
     }

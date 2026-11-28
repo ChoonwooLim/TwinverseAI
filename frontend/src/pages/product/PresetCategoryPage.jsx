@@ -1,28 +1,36 @@
 import { Link, useParams } from "react-router-dom";
 import { findPresetCategory } from "../../data/productPresets";
-import { readToken, tokenSecondsLeft } from "../../services/session";
+import { canViewAdminMedia } from "../../data/presetMedia";
+import { readToken, readUser, tokenSecondsLeft } from "../../services/session";
 import styles from "./Product.module.css";
 
-function PresetCard({ item, slug }) {
+function PresetCard({ item, slug, isAdmin }) {
   const hasTags = Array.isArray(item.tags) && item.tags.length > 0;
-  const hasMeta = Boolean(item.tool || item.source || item.updatedAt);
-  const isCharacterModel = Boolean(item.model?.file);
-  const modelPath = isCharacterModel ? `/product/${slug}/${item.id}` : null;
-  const detailPath = !isCharacterModel && item.detail ? `/product/${slug}/${item.id}` : null;
-  const titleLinkPath = modelPath || detailPath;
-  const cardAccent = item.model?.accent;
+  const hasTextSource = typeof item.source === "string" && item.source.length > 0;
+  const hasAdminSource =
+    isAdmin &&
+    item.source !== null &&
+    typeof item.source === "object" &&
+    item.source.access === "admin" &&
+    Boolean(item.source.file);
+  const hasMeta = Boolean(item.tool || hasTextSource || item.updatedAt);
+  const isCharacterShowroom = Boolean(item.showroom?.app && item.showroom?.id);
+  const showroomPath = isCharacterShowroom ? `/product/${slug}/${item.id}` : null;
+  const detailPath = !isCharacterShowroom && item.detail ? `/product/${slug}/${item.id}` : null;
+  const titleLinkPath = showroomPath || detailPath;
+  const cardAccent = item.showroom?.accent;
   const profile = item.character;
 
   return (
     <li
-      className={`${styles.presetCard} ${isCharacterModel ? styles.characterCard : ""}`}
+      className={`${styles.presetCard} ${isCharacterShowroom ? styles.characterCard : ""}`}
       style={cardAccent ? { "--card-accent": cardAccent } : undefined}
     >
-      {isCharacterModel ? (
+      {isCharacterShowroom ? (
         <Link
-          to={modelPath}
+          to={showroomPath}
           className={styles.characterMediaLink}
-          aria-label={`${item.name} 3D 캐릭터 뷰어 열기`}
+          aria-label={`${item.name} 메타휴먼 실시간 뷰어 열기`}
         >
           {item.thumbnail ? (
             <img
@@ -45,7 +53,7 @@ function PresetCard({ item, slug }) {
                 <span>{profile.gateColorName}</span>
               </span>
             )}
-            <span className={styles.characterLiveBadge}>3D</span>
+            <span className={styles.characterLiveBadge}>UE 5.8</span>
           </div>
         </Link>
       ) : (
@@ -68,7 +76,7 @@ function PresetCard({ item, slug }) {
               item.name
             )}
           </h3>
-          {isCharacterModel && (profile?.region || profile?.gate) && (
+          {isCharacterShowroom && (profile?.region || profile?.gate) && (
             <p className={styles.characterRole}>
               {[profile.region, profile.gate].filter(Boolean).join(" · ")}
             </p>
@@ -84,7 +92,7 @@ function PresetCard({ item, slug }) {
                 <dd>{item.tool}</dd>
               </div>
             )}
-            {item.source && (
+            {hasTextSource && (
               <div className={styles.metaRow}>
                 <dt>원본</dt>
                 {/* Displayed as text only; the asset is never fetched or executed here. */}
@@ -126,10 +134,32 @@ function PresetCard({ item, slug }) {
           </Link>
         )}
 
-        {modelPath && (
-          <Link to={modelPath} className={`${styles.openLink} ${styles.characterOpenLink}`}>
-            3D로 살펴보기
-          </Link>
+        {showroomPath && (
+          <div className={styles.characterActions}>
+            <Link to={showroomPath} className={`${styles.openLink} ${styles.characterOpenLink}`}>
+              실시간 보기
+            </Link>
+            {hasAdminSource && (
+              <Link
+                to={`${showroomPath}#character-source`}
+                className={styles.characterSourceBadge}
+                aria-label={`${item.name} 언리얼 소스 다운로드`}
+                title="관리자 전용 언리얼 5.8 원본 소스"
+              >
+                <svg className={styles.characterSourceIcon} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                  <path
+                    d="M8 2.25v7.5m0 0L5.25 7m2.75 2.75L10.75 7M3 12.75h10"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span>소스</span>
+              </Link>
+            )}
+          </div>
         )}
 
         {detailPath && (
@@ -159,7 +189,9 @@ export default function PresetCategoryPage() {
   }
 
   const { label, desc, holds } = category;
-  const isSignedIn = (tokenSecondsLeft(readToken()) ?? 0) > 0;
+  const token = readToken();
+  const isSignedIn = (tokenSecondsLeft(token) ?? 0) > 0;
+  const isAdmin = isSignedIn && canViewAdminMedia(readUser(), token);
   const items = category.items.filter((item) => !item.memberOnly || isSignedIn);
 
   return (
@@ -184,7 +216,7 @@ export default function PresetCategoryPage() {
         {items.length > 0 ? (
           <ul className={styles.grid}>
             {items.map((item) => (
-              <PresetCard key={item.id} item={item} slug={category.slug} />
+              <PresetCard key={item.id} item={item} slug={category.slug} isAdmin={isAdmin} />
             ))}
           </ul>
         ) : (

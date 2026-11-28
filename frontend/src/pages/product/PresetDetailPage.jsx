@@ -148,7 +148,7 @@ export default function PresetDetailPage({ categorySlug } = {}) {
                 <dd>{preset.tool}</dd>
               </div>
             )}
-            {preset.source && (
+            {typeof preset.source === "string" && preset.source && (
               <div className={productStyles.metaRow}>
                 <dt>원본</dt>
                 {/* Displayed as text only; the source is never fetched or linked here. */}

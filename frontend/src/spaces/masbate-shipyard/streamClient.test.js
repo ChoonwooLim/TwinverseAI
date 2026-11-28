@@ -35,6 +35,14 @@ describe("streamUrl", () => {
     expect(() => streamUrl("status", "../admin")).toThrow();
     expect(() => streamUrl("heartbeat", undefined)).toThrow();
   });
+
+  it("supports custom stream app names such as mhshowroom", () => {
+    expect(streamUrl("spawn", undefined, "mhshowroom")).toBe("/api/stream/mhshowroom/spawn");
+    expect(streamUrl("status", SID, "mhshowroom")).toBe(`/api/stream/mhshowroom/status/${SID}`);
+    expect(streamUrl("heartbeat", SID, "mhshowroom")).toBe(`/api/stream/mhshowroom/heartbeat/${SID}`);
+    expect(streamUrl("terminate", SID, "mhshowroom")).toBe(`/api/stream/mhshowroom/terminate/${SID}`);
+    expect(() => streamUrl("spawn", undefined, "../bad")).toThrow();
+  });
 });
 
 describe("errorMessage", () => {

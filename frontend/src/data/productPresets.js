@@ -6,20 +6,20 @@ import { cineRecastDragon } from "./presets/cineRecastDragon";
  *
  * To add a preset, add an object to the category's `items` array and it appears as a card.
  * A preset with `detail` also gets a page at /product/{slug}/{id}; one with `scene` opens a 3D space there;
- * one with `model` opens a real-time 3D character viewer at /product/character/{id}.
+ * one with `showroom` opens the Unreal Engine MetaHuman pixel-streaming viewer at /product/character/{id}.
  * This module is part of the main bundle: it may import image URLs, never three.js or a scene.
  *
- * @typedef {Object} PresetModelAnimation
- * @property {string} id        Animation clip identifier in the GLB (e.g. "idle", "greet", "listen", "walk").
- * @property {string} label     Korean button label shown in the viewer.
+ * @typedef {Object} PresetShowroom
+ * @property {string} app       Pixel-streaming app identifier on /api/stream/{app} (e.g. "mhshowroom").
+ * @property {string} id        Character identifier inside the UE showroom app (e.g. "jia", "luna").
+ * @property {string} accent    CSS color used for card/panel point accents.
  *
- * @typedef {Object} PresetModel
- * @property {string} file      GLB file name matching MEDIA_FILE_PATTERN (e.g. "guide.glb").
- * @property {"admin" | "public"} access
- *   Passed to `presetMediaUrl(presetId, file, access)` (public -> `/uploads/presets/{presetId}/{file}`).
- * @property {PresetModelAnimation[]} animations  Declared motion clips offered in the viewer (missing clips are hidden).
- * @property {string} accent    CSS color used for the studio floor ring and card/panel point color.
- * @property {number} [heightCm] Reference height in centimetres for camera framing.
+ * @typedef {Object} PresetSourceArchive
+ * @property {string} file        Archive file name matching MEDIA_FILE_PATTERN (e.g. "source.zip").
+ * @property {"admin"} access     Source downloads are administrator-only.
+ * @property {string} label       Korean button/title label shown in the admin download section.
+ * @property {string} [sizeLabel] Optional static size label shown before live size metadata loads.
+ * @property {string} [contents]  One-line description of what is inside the archive.
  *
  * @typedef {Object} PresetCharacterProfile
  * @property {string} shortId         Short identifier matching `src/characters/<shortId>/thumbnail.jpg`.
@@ -28,6 +28,7 @@ import { cineRecastDragon } from "./presets/cineRecastDragon";
  * @property {string} gateColorName   Gate gemstone color name (e.g. "Ruby").
  * @property {string} personality     One-line personality note.
  * @property {string} uniform         Uniform description.
+ * @property {number} [heightCm]      Reference height in centimetres.
  *
  * @typedef {Object} PresetItem
  * @property {string} id        Unique within its category, lowercase-hyphen (e.g. "night-city-dolly-in").
@@ -36,14 +37,15 @@ import { cineRecastDragon } from "./presets/cineRecastDragon";
  * @property {string} [tool]    Tool or model the preset is made for.
  * @property {string[]} [tags]  Short keywords.
  * @property {string} [thumbnail] Image URL: an imported asset (content-hashed by Vite) or a path under /public.
- * @property {string} [source]  Path or URL of the source asset (e.g. a three.js scene module or a .glb file). Shown as text only, never loaded.
+ * @property {string | PresetSourceArchive} [source]
+ *   Either a plain path/URL string (shown as text only) or an admin-only downloadable archive descriptor.
  * @property {string} [updatedAt] Last update date, YYYY-MM-DD.
  * @property {string} [externalUrl] Published website to open in a new tab, when applicable.
  * @property {string} [launchPath] Internal viewer route for an interactive preset.
  * @property {boolean} [memberOnly] Only include this card in the signed-in experience.
  * @property {string} [scene]   Key in src/spaces/registry.js when the preset has an openable 3D scene;
  *                              the card then links to /product/{category}/{id}. Only used in "3d-space".
- * @property {PresetModel} [model] Real-time 3D character model configuration. Only used in "character".
+ * @property {PresetShowroom} [showroom] Unreal Engine pixel-streaming character showroom config. Only used in "character".
  * @property {PresetCharacterProfile} [character] Structured profile metadata for a character preset.
  * @property {PresetDetail} [detail] Full record shown on the preset's own page.
  */
@@ -124,13 +126,6 @@ const masbateShipyardThumbnail = thumbnails["../spaces/masbate-shipyard/assets/t
 
 const characterThumbnails = import.meta.glob("../characters/*/thumbnail.jpg", { eager: true, query: "?url", import: "default" });
 
-const CRYPWORLD_GUIDE_ANIMATIONS = Object.freeze([
-  { id: "idle", label: "대기" },
-  { id: "greet", label: "인사" },
-  { id: "listen", label: "듣기" },
-  { id: "walk", label: "걷기" },
-]);
-
 function makeCrypworldGuide({ id, shortId, name, region, gate, gateColorName, accent, personality, summary, heightCm }) {
   return {
     id,
@@ -139,7 +134,7 @@ function makeCrypworldGuide({ id, shortId, name, region, gate, gateColorName, ac
     tool: "Unreal Engine 5.8 MetaHuman",
     tags: ["메타휴먼", "크립월드", region, gateColorName],
     thumbnail: characterThumbnails[`../characters/${shortId}/thumbnail.jpg`],
-    updatedAt: "2026-11-28",
+    updatedAt: "2026-11-29",
     character: {
       shortId,
       region,
@@ -147,13 +142,18 @@ function makeCrypworldGuide({ id, shortId, name, region, gate, gateColorName, ac
       gateColorName,
       personality,
       uniform: `${gateColorName} 사선 여밈 튜닉, 남색 일자 바지, 검정 로퍼의 승무원풍 안내원 유니폼`,
-    },
-    model: {
-      file: "guide.glb",
-      access: "public",
-      animations: CRYPWORLD_GUIDE_ANIMATIONS.map((entry) => ({ ...entry })),
-      accent,
       heightCm,
+    },
+    showroom: {
+      app: "mhshowroom",
+      id: shortId,
+      accent,
+    },
+    source: {
+      file: "source.zip",
+      access: "admin",
+      label: "언리얼 5.8 메타휴먼 소스 (zip)",
+      contents: "UE 5.8 MetaHuman 캐릭터·의상·헤어·블루프린트 에셋 일체",
     },
   };
 }
@@ -177,8 +177,8 @@ export const PRESET_CATEGORIES = [
   {
     slug: "character",
     label: "캐릭터 프리셋",
-    desc: "영상과 웹사이트, 3D 공간에 일관되게 등장하는 인물·안내원의 외형, 성격, 실시간 3D 모델을 모읍니다.",
-    holds: ["실시간 3D 캐릭터 모델과 기본 동작(대기·인사·듣기·걷기)", "외형·의상·관문 색 설정", "성격·역할 프로필"],
+    desc: "영상과 웹사이트, 3D 공간에 일관되게 등장하는 메타휴먼 안내원의 외형·성격과 언리얼 엔진 실시간 쇼룸을 모읍니다.",
+    holds: ["언리얼 엔진 5.8 메타휴먼 실시간 스트리밍 쇼룸과 보유 동작 전체", "외형·의상·관문 색 설정", "성격·역할 프로필 및 관리자용 원본 소스"],
     items: [
       makeCrypworldGuide({
         id: "crypworld-guide-jia",

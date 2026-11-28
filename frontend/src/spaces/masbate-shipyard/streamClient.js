@@ -13,6 +13,7 @@ export const HEARTBEAT_INTERVAL_MS = 20000;
 export const START_TIMEOUT_S = 120;
 
 const SESSION_RE = /^session_[0-9a-f]{12}$/;
+const APP_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
 export const STREAM_PAGE_PATH = "/product/3d-space/masbate-shipyard/stream";
 export const MSG_LOGIN_REQUIRED = "로그인한 사용자만 이용할 수 있습니다.";
@@ -30,6 +31,7 @@ export class StreamRequestError extends Error {
 }
 
 export function streamUrl(action, sessionId, app = STREAM_APP) {
+  if (!APP_RE.test(app ?? "")) throw new Error(`Invalid stream app: ${app}`);
   if (action === "spawn") return `${STREAM_BASE}/${app}/spawn`;
   if (!SESSION_RE.test(sessionId ?? "")) throw new Error(`Invalid session id: ${sessionId}`);
   return `${STREAM_BASE}/${app}/${action}/${sessionId}`;
@@ -73,15 +75,15 @@ async function request(method, url, { auth = true } = {}) {
 }
 
 export const fetchHealth = () => request("GET", `${STREAM_BASE}/health`, { auth: false });
-export const spawnSession = () => request("POST", streamUrl("spawn"));
-export const getStatus = (sessionId) => request("GET", streamUrl("status", sessionId));
-export const sendHeartbeat = (sessionId) => request("POST", streamUrl("heartbeat", sessionId));
+export const spawnSession = (app = STREAM_APP) => request("POST", streamUrl("spawn", undefined, app));
+export const getStatus = (sessionId, app = STREAM_APP) => request("GET", streamUrl("status", sessionId, app));
+export const sendHeartbeat = (sessionId, app = STREAM_APP) => request("POST", streamUrl("heartbeat", sessionId, app));
 
 /** Best-effort terminate that survives page unload (sendBeacon with the token in the body, else a keepalive fetch). */
-export function terminateSession(sessionId) {
+export function terminateSession(sessionId, app = STREAM_APP) {
   let url;
   try {
-    url = streamUrl("terminate", sessionId);
+    url = streamUrl("terminate", sessionId, app);
   } catch {
     return;
   }
