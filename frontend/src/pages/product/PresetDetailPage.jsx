@@ -101,10 +101,8 @@ function SectionBody({ section, headingId }) {
   return <TableSection section={section} headingId={headingId} />;
 }
 
-export default function PresetDetailPage({ categorySlug } = {}) {
-  const params = useParams();
-  const slug = categorySlug ?? params.category;
-  const { presetId } = params;
+export default function PresetDetailPage() {
+  const { category: slug, presetId } = useParams();
   const category = findPresetCategory(slug);
   const preset = findPreset(slug, presetId);
   const detail = preset?.detail;
