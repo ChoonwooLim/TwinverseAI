@@ -227,6 +227,15 @@ function prepareCharacterMaterials(root) {
           tex.needsUpdate = true;
         }
       }
+      // Hair, brow and lash cards: strand textures are dark, but the studio environment's
+      // specular lifts them to a grey sheen. Keep them matte and lightly lit by the env.
+      if (/hair|eyebrow|eyelash/i.test(material.name || "")) {
+        if ("roughness" in material) material.roughness = Math.max(material.roughness ?? 0, 0.72);
+        if ("metalness" in material) material.metalness = 0;
+        if ("specularIntensity" in material) material.specularIntensity = 0.25;
+        material.envMapIntensity = 0.35;
+        material.needsUpdate = true;
+      }
     }
   });
 }
