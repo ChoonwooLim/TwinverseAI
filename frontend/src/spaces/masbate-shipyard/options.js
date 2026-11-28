@@ -13,13 +13,13 @@
 
 export const SHIPYARD_OPTIONS = {
   desktop: {
-    title: "데스크톱 실행파일 (Windows, 고화질 Unreal Engine 5.8)",
+    title: "데스크톱 실행파일 (Windows, 고화질 Unreal Engine 5.9)",
     kind: "download",
     status: "live",
-    url: "/uploads/downloads/MasbateShipyardViewer_Win64_v2.zip",
-    fileSize: "2.61 GB (2,800,654,123 바이트)",
-    sha256: "56f6ebcb84fe7c914931129c6b3ac8cc181ea4ed30eccf8ffd75f86c0f1cdab9",
-    note: "Windows 10/11 64비트 · DirectX 12 · RTX 2070급 이상(VRAM 8 GB) 권장. v2: 열대 식생·해안 바위·3인칭 아바타(V)·한글 채팅(Enter) 포함. 압축을 모두 푼 뒤 MasbateShipyardViewer.exe를 실행하세요. 서명되지 않은 실행파일이라 SmartScreen 경고가 뜨면 '추가 정보 → 실행'을 누르세요.",
+    url: "/uploads/downloads/MasbateShipyardViewer_Win64_v3.zip",
+    fileSize: "4.48 GB (4,812,827,656 바이트)",
+    sha256: "02ee00e18da14a16f0ed43512b7ce6687e192dfd24e7ef1e61375c779216ead5",
+    note: "Windows 10/11 64비트 · DirectX 12 · RTX 2070급 이상(VRAM 8 GB) 권장. v3(UE 5.9): 실제 SingleLayerWater 바다(파도·반사·포말)·실제 PCG 열대 식생·3인칭 아바타(V)·한글 채팅(Enter) 포함. 압축을 모두 푼 뒤 MasbateShipyardViewer.exe를 실행하세요. 서명되지 않은 실행파일이라 SmartScreen 경고가 뜨면 '추가 정보 → 실행'을 누르세요.",
   },
   pixelStreaming: {
     title: "픽셀 스트리밍 (서버에서 고화질 실행)",
@@ -35,10 +35,10 @@ export const SHIPYARD_OPTIONS = {
     title: "Unreal Engine 5.9 웹 (고화질, PC·최신 브라우저 권장)",
     kind: "launch",
     status: "live",
-    url: "/ue-web/shipyard-v1/",
+    url: "/ue-web/shipyard-v2/",
     fileSize: "",
     sha256: "",
-    note: "PC·최신 Chrome/Edge(WebGPU)와 전용 그래픽카드 권장 · 첫 로딩 약 580MB·30–60초. 열대 식생·SLW 바다·3인칭 아바타(V) 포함.",
+    note: "PC·최신 Chrome/Edge(WebGPU)와 전용 그래픽카드 권장 · 첫 로딩 약 1.0GB·40–90초. v2(UE 5.9): 실제 SingleLayerWater 바다(파도·반사·포말)·실제 PCG 열대 식생·3인칭 아바타(V) 포함.",
   },
 };
 
