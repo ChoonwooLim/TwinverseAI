@@ -101,8 +101,10 @@ function SectionBody({ section, headingId }) {
   return <TableSection section={section} headingId={headingId} />;
 }
 
-export default function PresetDetailPage() {
-  const { category: slug, presetId } = useParams();
+export default function PresetDetailPage({ categorySlug } = {}) {
+  const params = useParams();
+  const slug = categorySlug ?? params.category;
+  const { presetId } = params;
   const category = findPresetCategory(slug);
   const preset = findPreset(slug, presetId);
   const detail = preset?.detail;
@@ -146,7 +148,7 @@ export default function PresetDetailPage() {
                 <dd>{preset.tool}</dd>
               </div>
             )}
-            {preset.source && (
+            {typeof preset.source === "string" && preset.source && (
               <div className={productStyles.metaRow}>
                 <dt>원본</dt>
                 {/* Displayed as text only; the source is never fetched or linked here. */}

@@ -209,6 +209,15 @@ def test_unknown_app_is_404(client, upstream, monkeypatch):
     assert client.post("/api/stream/other/spawn").status_code == 200
 
 
+def test_mhshowroom_allowed_by_default_and_overridable(client, upstream, monkeypatch):
+    r = client.post("/api/stream/mhshowroom/spawn")
+    assert r.status_code == 200
+    assert r.json()["app"] == "mhshowroom"
+    assert b'"app":"mhshowroom"' in upstream.requests[0].content.replace(b" ", b"")
+    monkeypatch.setenv("PS2_STREAM_APPS", "shipyard")
+    assert client.post("/api/stream/mhshowroom/spawn").status_code == 404
+
+
 @pytest.mark.parametrize("bad", ["session_XYZ", "session_0123456789abc", "abc", "session_0123456789AB"])
 def test_bad_session_id_is_rejected(client, upstream, bad):
     r = client.get(f"/api/stream/shipyard/status/{bad}")

@@ -144,6 +144,11 @@ env:
     example: "https://ps2-api.twinverse.org"
     sync: false
 
+  - key: PS2_STREAM_APPS
+    description: "허용할 픽셀 스트리밍 앱 목록 (쉼표 구분, 기본 shipyard,mhshowroom)"
+    value: "shipyard,mhshowroom"
+    sync: true
+
 # ── 볼륨 (영속 데이터) ────────────────────────────────────────
 volumes:
   - path: /app/uploads

@@ -17,16 +17,17 @@ Header contract (UE 5.9 Wasm deploy docs):
 import os
 import re
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response, StreamingResponse
+
+from range_streaming import CHUNK_SIZE, iter_file as _iter_file, parse_range as _parse_range
 
 router = APIRouter()
 
 DEFAULT_UE_WEB_DIR = "/app/data/ue-web"
 BUILD_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
-CHUNK_SIZE = 1024 * 1024
 
 _MIME = {
     ".wasm": "application/wasm",
@@ -50,7 +51,6 @@ _MIME = {
 }
 _OCTET = "application/octet-stream"
 _DEBUG_SUFFIXES = (".pdb", ".sym", ".dwp")
-_RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
 
 
 def get_ue_web_dir() -> Path:
@@ -102,41 +102,6 @@ def _base_headers(name: str) -> dict:
         headers["Cross-Origin-Opener-Policy"] = "same-origin"
         headers["Cross-Origin-Embedder-Policy"] = "require-corp"
     return headers
-
-
-def _parse_range(header: str, size: int):
-    """Return (start, end) inclusive, "invalid" for 416, or None to ignore the header (multi-range)."""
-    value = header.strip()
-    if "," in value:
-        return None  # multiple ranges: answer with the whole file, which RFC 9110 allows
-    m = _RANGE_RE.match(value)
-    if not m:
-        return "invalid"
-    first, last = m.group(1), m.group(2)
-    if not first and not last:
-        return "invalid"
-    if not first:  # suffix range: last N bytes
-        n = int(last)
-        if n == 0 or size == 0:
-            return "invalid"
-        return max(size - n, 0), size - 1
-    start = int(first)
-    end = int(last) if last else size - 1
-    if start >= size or end < start:
-        return "invalid"
-    return start, min(end, size - 1)
-
-
-def _iter_file(path: Path, start: int, length: int) -> Iterator[bytes]:
-    remaining = length
-    with open(path, "rb") as fh:
-        fh.seek(start)
-        while remaining > 0:
-            chunk = fh.read(min(CHUNK_SIZE, remaining))
-            if not chunk:
-                break
-            remaining -= len(chunk)
-            yield chunk
 
 
 def _file_response(request: Request, path: Path) -> Response:

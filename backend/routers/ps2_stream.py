@@ -33,7 +33,11 @@ EXTERNAL_USER_PREFIX = "twinverseai:user:"
 MAX_BEACON_BODY = 4096
 
 DEFAULT_SVC_URL = "https://ps2-api.twinverse.org"
-DEFAULT_APPS = "shipyard"
+DEFAULT_APPS = "shipyard,mhshowroom"
+APP_DISPLAY_NAMES = {
+    "shipyard": "그레이빙 도크 조선소",
+    "mhshowroom": "메타휴먼 쇼룸",
+}
 UPSTREAM_TIMEOUT = 15.0
 
 # Tests replace this with an httpx.MockTransport; production uses the default network transport.

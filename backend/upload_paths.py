@@ -17,6 +17,16 @@ _PRESET_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _PRESET_ID_MAX_LEN = 80
 _MEDIA_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 MEDIA_SUFFIXES = (".mp4", ".webm", ".jpg", ".jpeg", ".png", ".webp", ".json")
+SOURCE_SUFFIXES = (".zip",)
+SOURCE_FILENAME = "source.zip"
+
+
+def is_valid_preset_id(preset_id: str) -> bool:
+    return (
+        isinstance(preset_id, str)
+        and len(preset_id) <= _PRESET_ID_MAX_LEN
+        and bool(_PRESET_ID_RE.fullmatch(preset_id))
+    )
 
 
 def get_uploads_dir() -> Path:
@@ -74,15 +84,35 @@ def resolve_public_upload(uploads_dir: Path, filename: str) -> Path | None:
     return resolved
 
 
-def resolve_private_media(uploads_dir: Path, preset_id: str, filename: str) -> Path | None:
-    """Map an administrator media request to uploads_dir/_private/presets/<preset_id>/<filename>,
+def resolve_private_file(
+    uploads_dir: Path,
+    preset_id: str,
+    filename: str,
+    *,
+    suffixes: tuple[str, ...],
+) -> Path | None:
+    """Map an administrator preset file to uploads_dir/_private/presets/<preset_id>/<filename>,
     or None when the names are invalid or the file does not exist there."""
-    if not isinstance(preset_id, str) or not isinstance(filename, str):
+    if not is_valid_preset_id(preset_id) or not isinstance(filename, str):
         return None
-    if len(preset_id) > _PRESET_ID_MAX_LEN or not _PRESET_ID_RE.fullmatch(preset_id):
-        return None
-    if not _MEDIA_NAME_RE.fullmatch(filename) or not filename.lower().endswith(MEDIA_SUFFIXES):
+    if not _MEDIA_NAME_RE.fullmatch(filename) or not filename.lower().endswith(suffixes):
         return None
 
     presets_root = uploads_dir / PRIVATE_SEGMENT / "presets"
     return _resolve_inside(presets_root, presets_root / preset_id / filename)
+
+
+def resolve_private_media(uploads_dir: Path, preset_id: str, filename: str) -> Path | None:
+    """Map an administrator media request to uploads_dir/_private/presets/<preset_id>/<filename>,
+    or None when the names are invalid or the file does not exist there."""
+    return resolve_private_file(uploads_dir, preset_id, filename, suffixes=MEDIA_SUFFIXES)
+
+
+def resolve_private_source(
+    uploads_dir: Path,
+    preset_id: str,
+    filename: str = SOURCE_FILENAME,
+) -> Path | None:
+    """Map an administrator source archive request to uploads_dir/_private/presets/<preset_id>/source.zip,
+    reusing the same strict preset/file validation and symlink containment."""
+    return resolve_private_file(uploads_dir, preset_id, filename, suffixes=SOURCE_SUFFIXES)

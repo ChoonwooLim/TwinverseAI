@@ -5,8 +5,30 @@ import { cineRecastDragon } from "./presets/cineRecastDragon";
  * the Product sidebar and the page metadata.
  *
  * To add a preset, add an object to the category's `items` array and it appears as a card.
- * A preset with `detail` also gets a page at /product/{slug}/{id}; one with `scene` opens a 3D space there.
+ * A preset with `detail` also gets a page at /product/{slug}/{id}; one with `scene` opens a 3D space there;
+ * one with `showroom` opens the Unreal Engine MetaHuman pixel-streaming viewer at /product/character/{id}.
  * This module is part of the main bundle: it may import image URLs, never three.js or a scene.
+ *
+ * @typedef {Object} PresetShowroom
+ * @property {string} app       Pixel-streaming app identifier on /api/stream/{app} (e.g. "mhshowroom").
+ * @property {string} id        Character identifier inside the UE showroom app (e.g. "jia", "luna").
+ * @property {string} accent    CSS color used for card/panel point accents.
+ *
+ * @typedef {Object} PresetSourceArchive
+ * @property {string} file        Archive file name matching MEDIA_FILE_PATTERN (e.g. "source.zip").
+ * @property {"admin"} access     Source downloads are administrator-only.
+ * @property {string} label       Korean button/title label shown in the admin download section.
+ * @property {string} [sizeLabel] Optional static size label shown before live size metadata loads.
+ * @property {string} [contents]  One-line description of what is inside the archive.
+ *
+ * @typedef {Object} PresetCharacterProfile
+ * @property {string} shortId         Short identifier matching `src/characters/<shortId>/thumbnail.jpg`.
+ * @property {string} region          Continent / region represented by the guide.
+ * @property {string} gate            Plaza gate role title.
+ * @property {string} gateColorName   Gate gemstone color name (e.g. "Ruby").
+ * @property {string} personality     One-line personality note.
+ * @property {string} uniform         Uniform description.
+ * @property {number} [heightCm]      Reference height in centimetres.
  *
  * @typedef {Object} PresetItem
  * @property {string} id        Unique within its category, lowercase-hyphen (e.g. "night-city-dolly-in").
@@ -15,13 +37,16 @@ import { cineRecastDragon } from "./presets/cineRecastDragon";
  * @property {string} [tool]    Tool or model the preset is made for.
  * @property {string[]} [tags]  Short keywords.
  * @property {string} [thumbnail] Image URL: an imported asset (content-hashed by Vite) or a path under /public.
- * @property {string} [source]  Path or URL of the source asset (e.g. a three.js scene module or a .glb file). Shown as text only, never loaded.
+ * @property {string | PresetSourceArchive} [source]
+ *   Either a plain path/URL string (shown as text only) or an admin-only downloadable archive descriptor.
  * @property {string} [updatedAt] Last update date, YYYY-MM-DD.
  * @property {string} [externalUrl] Published website to open in a new tab, when applicable.
  * @property {string} [launchPath] Internal viewer route for an interactive preset.
  * @property {boolean} [memberOnly] Only include this card in the signed-in experience.
  * @property {string} [scene]   Key in src/spaces/registry.js when the preset has an openable 3D scene;
  *                              the card then links to /product/{category}/{id}. Only used in "3d-space".
+ * @property {PresetShowroom} [showroom] Unreal Engine pixel-streaming character showroom config. Only used in "character".
+ * @property {PresetCharacterProfile} [character] Structured profile metadata for a character preset.
  * @property {PresetDetail} [detail] Full record shown on the preset's own page.
  */
 
@@ -99,6 +124,40 @@ const sparkStreamingLodThumbnail = thumbnails["../spaces/spark-streaming-lod/ass
 const sparkInteractivityThumbnail = thumbnails["../spaces/spark-interactivity/assets/thumbnail.jpg"];
 const masbateShipyardThumbnail = thumbnails["../spaces/masbate-shipyard/assets/thumbnail.jpg"];
 
+const characterThumbnails = import.meta.glob("../characters/*/thumbnail.jpg", { eager: true, query: "?url", import: "default" });
+
+function makeCrypworldGuide({ id, shortId, name, region, gate, gateColorName, accent, personality, summary, heightCm }) {
+  return {
+    id,
+    name,
+    summary,
+    tool: "Unreal Engine 5.8 MetaHuman",
+    tags: ["메타휴먼", "크립월드", region, gateColorName],
+    thumbnail: characterThumbnails[`../characters/${shortId}/thumbnail.jpg`],
+    updatedAt: "2026-11-29",
+    character: {
+      shortId,
+      region,
+      gate,
+      gateColorName,
+      personality,
+      uniform: `${gateColorName} 사선 여밈 튜닉, 남색 일자 바지, 검정 로퍼의 승무원풍 안내원 유니폼`,
+      heightCm,
+    },
+    showroom: {
+      app: "mhshowroom",
+      id: shortId,
+      accent,
+    },
+    source: {
+      file: "source.zip",
+      access: "admin",
+      label: "언리얼 5.8 메타휴먼 소스 (zip)",
+      contents: "UE 5.8 MetaHuman 캐릭터·의상·헤어·블루프린트 에셋 일체",
+    },
+  };
+}
+
 /** @type {PresetCategory[]} */
 export const PRESET_CATEGORIES = [
   {
@@ -118,9 +177,70 @@ export const PRESET_CATEGORIES = [
   {
     slug: "character",
     label: "캐릭터 프리셋",
-    desc: "영상과 웹사이트에 일관되게 등장하는 인물·마스코트의 외형과 성격 설정을 모읍니다.",
-    holds: ["외형·의상·표정 기준 이미지", "성격·말투·목소리 설정", "일관성 유지를 위한 참조 시트"],
-    items: [],
+    desc: "영상과 웹사이트, 3D 공간에 일관되게 등장하는 메타휴먼 안내원의 외형·성격과 언리얼 엔진 실시간 쇼룸을 모읍니다.",
+    holds: ["언리얼 엔진 5.8 메타휴먼 실시간 스트리밍 쇼룸과 보유 동작 전체", "외형·의상·관문 색 설정", "성격·역할 프로필 및 관리자용 원본 소스"],
+    items: [
+      makeCrypworldGuide({
+        id: "crypworld-guide-jia",
+        shortId: "jia",
+        name: "지아",
+        region: "아시아",
+        gate: "스타 스페이스·숍 관문 안내원",
+        gateColorName: "Ruby",
+        accent: "#e11d48",
+        personality: "세련되고 상냥하다",
+        summary: "크립월드 하늘광장의 스타 스페이스·숍 관문 안내원입니다. 세련되고 상냥한 분위기로 방문객을 맞이하며, Ruby 사선 여밈 튜닉과 남색 일자 바지·검정 로퍼 유니폼을 착용했습니다.",
+        heightCm: 166,
+      }),
+      makeCrypworldGuide({
+        id: "crypworld-guide-luna",
+        shortId: "luna",
+        name: "루나",
+        region: "유럽",
+        gate: "코스모스 관문 안내원",
+        gateColorName: "Amethyst",
+        accent: "#a855f7",
+        personality: "별과 여행 이야기를 좋아한다",
+        summary: "크립월드 하늘광장의 코스모스 관문 안내원입니다. 별과 여행 이야기를 즐겨 나누며, Amethyst 사선 여밈 튜닉과 남색 일자 바지·검정 로퍼 유니폼을 착용했습니다.",
+        heightCm: 170,
+      }),
+      makeCrypworldGuide({
+        id: "crypworld-guide-arin",
+        shortId: "arin",
+        name: "아린",
+        region: "아프리카",
+        gate: "뮤지엄·갤러리 관문 안내원",
+        gateColorName: "Rose",
+        accent: "#f472b6",
+        personality: "차분하고 예술을 사랑한다",
+        summary: "크립월드 하늘광장의 뮤지엄·갤러리 관문 안내원입니다. 차분하고 예술을 사랑하는 감성으로 공간을 안내하며, Rose 사선 여밈 튜닉과 남색 일자 바지·검정 로퍼 유니폼을 착용했습니다.",
+        heightCm: 168,
+      }),
+      makeCrypworldGuide({
+        id: "crypworld-guide-doyeon",
+        shortId: "doyeon",
+        name: "도연",
+        region: "아메리카(라틴)",
+        gate: "종목안내광장 관문 안내원",
+        gateColorName: "Sapphire",
+        accent: "#3b82f6",
+        personality: "설명을 쉽고 또박또박 한다",
+        summary: "크립월드 하늘광장의 종목안내광장 관문 안내원입니다. 설명을 쉽고 또박또박 전해 주며, Sapphire 사선 여밈 튜닉과 남색 일자 바지·검정 로퍼 유니폼을 착용했습니다.",
+        heightCm: 167,
+      }),
+      makeCrypworldGuide({
+        id: "crypworld-guide-sera",
+        shortId: "sera",
+        name: "세라",
+        region: "오세아니아(태평양)",
+        gate: "거래소광장 관문 안내원",
+        gateColorName: "Emerald",
+        accent: "#10b981",
+        personality: "믿음직하고 간결하다",
+        summary: "크립월드 하늘광장의 거래소광장 관문 안내원입니다. 믿음직하고 간결하게 안내하며, Emerald 사선 여밈 튜닉과 남색 일자 바지·검정 로퍼 유니폼을 착용했습니다.",
+        heightCm: 169,
+      }),
+    ],
   },
   {
     slug: "3d-space",
