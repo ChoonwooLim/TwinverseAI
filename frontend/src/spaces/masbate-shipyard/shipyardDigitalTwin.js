@@ -16,6 +16,7 @@
  *      razor-sharp daylight optical feed, IR Night Vision, FLIR Thermal, smooth PTZ/patrol & live PHT OSD
  */
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { blenderToThree } from "./views";
 import {
   CCTV_CAMERAS,
@@ -776,7 +777,7 @@ function drawRightTabletScreen(ctx, w, h, snap, tSec) {
   });
 }
 
-/** Build a sculpted ergonomic executive chair + seated shipyard engineer (matching FIG. 9-1 foreground). */
+/** Build a sculpted ergonomic executive command chair (clean, no stylized mannequins). */
 function buildSeatedEngineer(side, mats) {
   const g = new THREE.Group();
   // Base 5-star casters & hydraulic stem
@@ -802,74 +803,14 @@ function buildSeatedEngineer(side, mats) {
     pad.position.set(0.02, 0.71, az);
     g.add(pad);
   }
-  // Sculpted curved executive backrest with chrome top arc trim (low enough so shoulders read cleanly!)
-  const backFrame = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.58, 0.52), mats.leather);
-  backFrame.position.set(-0.24, 0.78, 0);
+  // Sculpted executive backrest + headrest + chrome top arc trim
+  const backFrame = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.64, 0.52), mats.leather);
+  backFrame.position.set(-0.24, 0.81, 0);
   backFrame.rotation.z = 0.09;
   g.add(backFrame);
   const backTrim = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.035, 0.54), mats.chrome);
-  backTrim.position.set(-0.26, 1.07, 0);
+  backTrim.position.set(-0.26, 1.13, 0);
   g.add(backTrim);
-
-  // Seated shipyard engineer in navy work jacket with tailored curved reflective stripes!
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.165, 0.44, 20), mats.navyUniform);
-  torso.scale.set(0.74, 1.0, 1.22);
-  torso.position.set(-0.02, 0.94, 0);
-  torso.rotation.z = -0.07;
-  g.add(torso);
-
-  // Tailored rounded shoulders capsule
-  const shoulders = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.28, 10, 18), mats.navyUniform);
-  shoulders.rotation.x = Math.PI / 2;
-  shoulders.position.set(0.01, 1.15, 0);
-  g.add(shoulders);
-
-  // Fitted twin silver-reflective stripes hugging the torso curve (no protruding planks!)
-  for (const [sy, rTop, rBot] of [
-    [1.06, 0.184, 0.180],
-    [1.12, 0.189, 0.186],
-  ]) {
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 0.024, 20, 1, true), mats.reflectiveStripe);
-    band.scale.set(0.755, 1.0, 1.235);
-    band.position.set(-0.02, sy, 0);
-    band.rotation.z = -0.07;
-    g.add(band);
-  }
-  // Collar
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.098, 0.065, 16), mats.navyUniform);
-  collar.position.set(0.02, 1.24, 0);
-  g.add(collar);
-
-  // Upper arms resting naturally forward toward glass touch-tablet
-  for (const sz of [-0.21, 0.21]) {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.26, 8, 14), mats.navyUniform);
-    arm.position.set(0.14, 1.02, sz * 0.96);
-    arm.rotation.z = -0.90;
-    arm.rotation.y = sz < 0 ? 0.18 : -0.18;
-    g.add(arm);
-  }
-
-  // Neck + sculpted head + natural hair
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.058, 0.095, 14), mats.skin);
-  neck.position.set(0.03, 1.30, 0);
-  g.add(neck);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.114, 20, 18), mats.skin);
-  head.scale.set(0.95, 1.08, 0.89);
-  head.position.set(0.04, 1.42, 0);
-  g.add(head);
-
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.120, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.68), mats.hair);
-  hairCap.scale.set(0.98, 1.07, 0.93);
-  hairCap.position.set(0.032, 1.435, 0);
-  hairCap.rotation.z = 0.28;
-  g.add(hairCap);
-
-  if (side > 0) {
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 12), mats.hair);
-    bun.position.set(-0.082, 1.385, 0);
-    g.add(bun);
-  }
 
   g.rotation.y = side < 0 ? -0.14 : 0.14;
   return g;
@@ -1110,56 +1051,43 @@ function buildControlRoom3D() {
   const deskGoldLip = createCurvedBandGeometry(deskCx, deskCz, 3.21, 3.255, 0.785, 0.815, deskHalfArc, 56);
   group.add(new THREE.Mesh(deskGoldLip, mats.brassTrim));
 
-  // Dual Angled Widescreen Glass Touch-Tablets on brushed aluminum stands (FIG. 9-1 foreground!)
+  // ── 5) REALISTIC SCULPTED EXECUTIVE FURNITURE & WORKSTATIONS (Blender-modeled GLB!) ──
+  // 2 ergonomic executive chairs (curved aluminum Y-spine, contoured leather seat/backrest,
+  // headrest, 4D armrests, 5-star curved spider base + dual-wheel casters), 2 frameless 32" 1800R
+  // curved desktop monitors on cantilevered aluminum arms, extended stitched leather desk mats,
+  // 86-key backlit mechanical keyboards, sculpted ergonomic wireless mice, 3-axis PTZ CCTV joystick
+  // console, and center conference intercom pod (no stylized mannequins!).
   const leftTabletScreen = createCanvasScreen(512, 320);
   const rightTabletScreen = createCanvasScreen(512, 320);
+  const matMonLeft = new THREE.MeshBasicMaterial({ map: leftTabletScreen.tex });
+  const matMonRight = new THREE.MeshBasicMaterial({ map: rightTabletScreen.tex });
 
-  const addAngledTablet = (arcDeg, screenObj) => {
-    const a = THREE.MathUtils.degToRad(arcDeg);
-    const r = 2.86;
-    const holder = new THREE.Group();
-    holder.position.set(deskCx + r * Math.cos(a), 0.83, deskCz + r * Math.sin(a));
-    // Face back toward the operator seat along the radial normal
-    holder.rotation.y = -Math.PI / 2 - a;
-
-    // Sleek brushed-aluminum tablet easel stand
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.018, 0.16), mats.chrome);
-    foot.position.set(0, 0.009, 0);
-    holder.add(foot);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.17, 0.03), mats.chrome);
-    arm.position.set(0, 0.09, -0.02);
-    arm.rotation.x = 0.25;
-    holder.add(arm);
-
-    // Tilted ultra-thin glass tablet housing (0.72m x 0.44m)
-    const tabletTilt = new THREE.Group();
-    tabletTilt.position.set(0, 0.23, 0.02);
-    tabletTilt.rotation.x = -0.34;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.46, 0.024), mats.bezel);
-    tabletTilt.add(body);
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.752, 0.472, 0.014), mats.titanium);
-    rim.position.z = -0.004;
-    tabletTilt.add(rim);
-    const disp = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.70, 0.42),
-      new THREE.MeshBasicMaterial({ map: screenObj.tex }),
+  if (typeof window !== "undefined") {
+    const furnLoader = new GLTFLoader();
+    furnLoader.load(
+      "/assets/spaces/masbate-shipyard/control_room_furniture.glb",
+      (gltf) => {
+        const furnRoot = gltf.scene;
+        furnRoot.name = "control_room_furniture_glb";
+        furnRoot.traverse((node) => {
+          if (!node.isMesh) return;
+          if (node.name === "CR_MonScreen_Left" || node.name.startsWith("CR_MonScreen_Left")) {
+            node.material = matMonLeft;
+          } else if (node.name === "CR_MonScreen_Right" || node.name.startsWith("CR_MonScreen_Right")) {
+            node.material = matMonRight;
+          }
+        });
+        group.add(furnRoot);
+      },
+      undefined,
+      () => {
+        // Non-fatal fallback in headless/offline test environments
+      },
     );
-    disp.position.z = 0.014;
-    tabletTilt.add(disp);
-    holder.add(tabletTilt);
-    group.add(holder);
-  };
-  addAngledTablet(-14.5, leftTabletScreen);
-  addAngledTablet(14.5, rightTabletScreen);
+  }
 
-  // Realistic Executive Desk Accessories (for scale & authenticity matching FIG. 9-1!)
-  // 1) Center dark leather operations binder / notebook
-  const binder = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.028, 0.34), mats.leather);
-  binder.position.set(deskCx + 2.84, 0.844, 0.0);
-  binder.rotation.y = 0.06;
-  group.add(binder);
-
-  // 2) Left wing ceramic planter pot + multi-leaf tropical desk plant (visible inside left frame!)
+  // Realistic Executive Desk Accessories (potted tropical plant, stainless tumbler, pen cup)
+  // 1) Left wing ceramic planter pot + multi-leaf tropical desk plant (visible inside left frame!)
   const plantGroup = new THREE.Group();
   const plantAng = THREE.MathUtils.degToRad(-35);
   plantGroup.position.set(deskCx + 2.84 * Math.cos(plantAng), 0.83, deskCz + 2.84 * Math.sin(plantAng));
@@ -1176,13 +1104,13 @@ function buildControlRoom3D() {
   }
   group.add(plantGroup);
 
-  // 3) Brushed-steel insulated coffee tumbler on left wing
+  // 2) Brushed-steel insulated coffee tumbler on left wing
   const mugAng = THREE.MathUtils.degToRad(-28.5);
   const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.19, 14), mats.chrome);
   mug.position.set(deskCx + 2.74 * Math.cos(mugAng), 0.925, deskCz + 2.74 * Math.sin(mugAng));
   group.add(mug);
 
-  // 4) Anodized pen cup + angled styluses on right wing
+  // 3) Anodized pen cup + angled styluses on right wing
   const cupAng = THREE.MathUtils.degToRad(33);
   const cupGroup = new THREE.Group();
   cupGroup.position.set(deskCx + 2.82 * Math.cos(cupAng), 0.83, deskCz + 2.82 * Math.sin(cupAng));
@@ -1196,15 +1124,6 @@ function buildControlRoom3D() {
     cupGroup.add(pen);
   }
   group.add(cupGroup);
-
-  // ── 6) TWO EXECUTIVE CHAIRS + SEATED SHIPYARD ENGINEERS (Cleanly flanking both tablets!) ──
-  const engLeft = buildSeatedEngineer(-1, mats);
-  engLeft.position.set(-1.26, 0.08, -0.96);
-  group.add(engLeft);
-
-  const engRight = buildSeatedEngineer(1, mats);
-  engRight.position.set(-1.26, 0.08, 0.96);
-  group.add(engRight);
 
   // ── 7) FLANKING AUXILIARY LIVE HD CCTV SCREENS ON SIDE WALLS + REAR 42U SERVER RACKS ──
   const wallCctvScreens = [];

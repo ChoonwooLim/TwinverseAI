@@ -13,8 +13,8 @@ export const CONTROL_ROOM_ORIGIN = [-44.0, -22.0, 13.0];
 
 /** Chief operator eye-level viewpoint inside the 3D Executive Integrated Control Room (FIG. 9-1 framing). */
 export const CONTROL_ROOM_VIEW = {
-  pos: [-46.95, -22.0, 14.92],
-  target: [-39.5, -22.0, 14.88],
+  pos: [-47.38, -22.0, 14.96],
+  target: [-39.5, -22.0, 14.80],
   lens: 24,
 };
 
