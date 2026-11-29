@@ -16,10 +16,10 @@ export const SHIPYARD_OPTIONS = {
     title: "데스크톱 실행파일 (Windows, 고화질 Unreal Engine 5.9)",
     kind: "download",
     status: "live",
-    url: "/uploads/downloads/MasbateShipyard_Win64_v5.zip",
-    fileSize: "4.61 GB (4,946,796,998 바이트)",
-    sha256: "1a3e1a911e15281f498f9a83b50f6ad0c0fe0f07fb9c5d2003a76fc4813ba6bf",
-    note: "Windows 10/11 64비트 · DirectX 12 · RTX 2070급 이상(VRAM 8 GB) 권장. v5(UE 5.9): 도크 내부 절단 단일 SingleLayerWater 바다(열대 에메랄드 얕은 여울·유기적 해안 포말)·야드 바닥 Nanite 해제 및 Z계층 분리(노면 페인팅 완벽 복구)·실제 PCG 열대 식생·예인선 갑판·3인칭 아바타(V)·한글 채팅(Enter)·Cesium 마스바테 모보만 지리정보 포함. 압축을 모두 푼 뒤 MasbateShipyard.exe를 실행하세요. 서명되지 않은 실행파일이라 SmartScreen 경고가 뜨면 '추가 정보 → 실행'을 누르세요.",
+    url: "/uploads/downloads/MasbateShipyard_Win64_v6.zip",
+    fileSize: "4.64 GB (4,977,592,633 바이트)",
+    sha256: "60acf4d6c5722f32181af4c72172bb3908c3e83a374e594b46c62039d43d28e4",
+    note: "Windows 10/11 64비트 · DirectX 12 · RTX 2070급 이상(VRAM 8 GB) 권장. v6(UE 5.9): 3D 통합 관제 상황실(9키·커브드 파노라마 LED 월·실시간 3D 도크 피드·정립 태블릿 2대)·8채널 HD 현장 CCTV(F6/F7/F8)·PTZ 순찰(P)·비상 시뮬레이션(F9 화재/가스/강풍 3D VFX)·IoT SCADA(F10)·아바타 비행(V→F/Space×2)·도크 절단 단일 SingleLayerWater 바다·100% 녹색 PCG 열대 식생·Cesium 마스바테 모보만(도크 정밀 컷아웃) 포함. 압축을 모두 푼 뒤 MasbateShipyard.exe를 실행하세요. 서명되지 않은 실행파일이라 SmartScreen 경고가 뜨면 '추가 정보 → 실행'을 누르세요.",
   },
   pixelStreaming: {
     title: "픽셀 스트리밍 (서버에서 고화질 실행)",
@@ -29,7 +29,7 @@ export const SHIPYARD_OPTIONS = {
     fileSize: "",
     sha256: "",
     badge: "로그인 필요",
-    note: "서버 GPU에서 렌더링한 영상을 브라우저로 받아 보는 방식입니다. 설치 없이 고화질로 볼 수 있습니다.",
+    note: "서버 GPU에서 렌더링한 영상을 브라우저로 받아 보는 방식입니다. 3D 통합 관제 상황실(9)·8채널 HD CCTV(F6~F8/P)·비상 시뮬레이션(F9)·IoT SCADA(F10)·멀티플레이어 아바타 비행(V→F/Space×2, Space/Ctrl 고도조절) 포함.",
   },
   ueWeb: {
     title: "Unreal Engine 5.9 웹 (고화질, PC·최신 브라우저 권장)",
@@ -38,7 +38,7 @@ export const SHIPYARD_OPTIONS = {
     url: "/ue-web/shipyard-v2/",
     fileSize: "",
     sha256: "",
-    note: "PC·최신 Chrome/Edge(WebGPU)와 전용 그래픽카드 권장 · 첫 로딩 약 1.0GB·40–90초. v2(UE 5.9): 실제 SingleLayerWater 바다(파도·반사·포말)·실제 PCG 열대 식생·3인칭 아바타(V) 포함.",
+    note: "PC·최신 Chrome/Edge(WebGPU)와 전용 그래픽카드 권장 · 첫 로딩 약 1.0GB·40–90초. v2(UE 5.9): 3D 통합 관제 상황실(9)·8채널 HD CCTV(F6~F8/P)·비상 시뮬레이션(F9)·IoT SCADA(F10)·실제 SingleLayerWater 바다·실제 PCG 열대 식생·3인칭 아바타 비행(V→F/Space×2) 포함.",
   },
 };
 
