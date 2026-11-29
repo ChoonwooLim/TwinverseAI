@@ -17,9 +17,9 @@ export const SHIPYARD_OPTIONS = {
     kind: "download",
     status: "live",
     url: "/uploads/downloads/MasbateShipyard_Win64_v6.zip",
-    fileSize: "4.64 GB (4,977,592,633 바이트)",
-    sha256: "60acf4d6c5722f32181af4c72172bb3908c3e83a374e594b46c62039d43d28e4",
-    note: "Windows 10/11 64비트 · DirectX 12 · RTX 2070급 이상(VRAM 8 GB) 권장. v6(UE 5.9): 3D 통합 관제 상황실(9키·커브드 파노라마 LED 월·실시간 3D 도크 피드·정립 태블릿 2대)·8채널 HD 현장 CCTV(F6/F7/F8)·PTZ 순찰(P)·비상 시뮬레이션(F9 화재/가스/강풍 3D VFX)·IoT SCADA(F10)·아바타 비행(V→F/Space×2)·도크 절단 단일 SingleLayerWater 바다·100% 녹색 PCG 열대 식생·Cesium 마스바테 모보만(도크 정밀 컷아웃) 포함. 압축을 모두 푼 뒤 MasbateShipyard.exe를 실행하세요. 서명되지 않은 실행파일이라 SmartScreen 경고가 뜨면 '추가 정보 → 실행'을 누르세요.",
+    fileSize: "4.64 GB (4,978,123,620 바이트)",
+    sha256: "5cfce2e142b764ccde850e819bd150c9d66aa6e7e209dd2941a6522dcb373eab",
+    note: "Windows 10/11 64비트 · DirectX 12 · RTX 2070급 이상(VRAM 8 GB) 권장. v6(UE 5.9): 3D 통합 관제 상황실(9키·커브드 파노라마 LED 월·실시간 3D 도크 피드·32인치 1800R 커브드 모니터 2대·실사 인체공학 의자·86키 백라이트 키보드/마우스/PTZ 조이스틱)·8채널 HD 현장 CCTV(F6/F7/F8)·PTZ 순찰(P)·비상 시뮬레이션(F9 화재/가스/강풍 3D VFX)·IoT SCADA(F10)·아바타 비행(V→F/Space×2)·도크 절단 단일 SingleLayerWater 바다·100% 녹색 PCG 열대 식생·Cesium 마스바테 모보만(도크 정밀 컷아웃) 포함. 압축을 모두 푼 뒤 MasbateShipyard.exe를 실행하세요. 서명되지 않은 실행파일이라 SmartScreen 경고가 뜨면 '추가 정보 → 실행'을 누르세요.",
   },
   pixelStreaming: {
     title: "픽셀 스트리밍 (서버에서 고화질 실행)",
