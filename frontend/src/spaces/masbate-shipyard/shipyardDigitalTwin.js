@@ -899,21 +899,21 @@ function buildControlRoom3D() {
     );
   }
 
-  // Interior 3F basalt-slate floor & acoustic ceiling (nested cleanly inside exterior shipyard building shell!)
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(10.3, 0.08, 10.9), mats.floorSlate);
-  floor.position.set(-0.82, 0.04, 0);
+  // Interior 3F spacious basalt-slate floor & acoustic ceiling (14.0m deep x 12.1m wide -> 5.8m clear behind camera!)
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.08, 12.1), mats.floorSlate);
+  floor.position.set(-2.50, 0.04, 0);
   floor.receiveShadow = true;
   group.add(floor);
 
   // ── 2) Dark Coffered Acoustic Ceiling + Iconic Warm-Gold Circular Ceiling Halo Light! ──
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.16, 11.0), mats.ceilingDark);
-  roof.position.set(-0.82, 4.18, 0);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(14.1, 0.16, 12.2), mats.ceilingDark);
+  roof.position.set(-2.50, 4.18, 0);
   group.add(roof);
 
   // Coffered soffit panels around perimeter
-  for (const sz of [-4.6, 4.6]) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.22, 1.4), mats.architectWall);
-    beam.position.set(-0.82, 3.96, sz);
+  for (const sz of [-5.25, 5.25]) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(13.9, 0.22, 1.5), mats.architectWall);
+    beam.position.set(-2.50, 3.96, sz);
     group.add(beam);
   }
 
@@ -954,12 +954,12 @@ function buildControlRoom3D() {
   deskWarmFill.position.set(-0.9, 1.75, 0);
   group.add(deskWarmFill);
 
-  // ── 3) Rear Wall + Flanking Floor-to-Ceiling Panoramic Mullioned Shipyard Windows ──
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.1, 11.2), mats.architectWall);
-  backWall.position.set(-5.9, 2.05, 0);
+  // ── 3) Spacious Rear Wall (-9.45m) + Wider Flanking Floor-to-Ceiling Panoramic Shipyard Windows ──
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4.1, 12.2), mats.architectWall);
+  backWall.position.set(-9.45, 2.05, 0);
   group.add(backWall);
 
-  // Vertical architectural piers flanking the curved screen (framing left & right shipyard windows!)
+  // Vertical architectural piers flanking the curved screen (framing wider left & right shipyard windows!)
   for (const side of [-1, 1]) {
     // Inner pier right next to curved video wall edge
     const innerPier = new THREE.Mesh(new THREE.BoxGeometry(0.38, 4.05, 0.34), mats.steelDark);
@@ -968,46 +968,46 @@ function buildControlRoom3D() {
 
     // Outer corner pier
     const outerPier = new THREE.Mesh(new THREE.BoxGeometry(0.36, 4.05, 0.36), mats.steelDark);
-    outerPier.position.set(2.45, 2.04, side * 5.38);
+    outerPier.position.set(2.45, 2.04, side * 6.00);
     group.add(outerPier);
 
     // Sleek intermediate window mullions & horizontal transoms framing the real 3D shipyard view!
-    const winSpanZ = side * 4.48;
+    const winSpanZ = side * 4.78;
     const midMullion = new THREE.Mesh(new THREE.BoxGeometry(0.12, 4.0, 0.08), mats.steelDark);
     midMullion.position.set(2.76, 2.04, winSpanZ);
     group.add(midMullion);
 
     for (const ty of [1.12, 2.38, 3.62]) {
-      const transom = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.07, 1.85), mats.steelDark);
+      const transom = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.07, 2.48), mats.steelDark);
       transom.position.set(2.76, ty, winSpanZ);
-      transom.rotation.y = side * -0.34;
+      transom.rotation.y = side * -0.26;
       group.add(transom);
     }
 
     // Panoramic flanking glass looking out to the shipyard, Goliath crane & harbor!
-    const flankGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 3.8), mats.glass);
+    const flankGlass = new THREE.Mesh(new THREE.PlaneGeometry(2.50, 3.8), mats.glass);
     flankGlass.position.set(2.76, 2.02, winSpanZ);
-    flankGlass.rotation.y = Math.PI / 2 - side * 0.34;
+    flankGlass.rotation.y = Math.PI / 2 - side * 0.26;
     group.add(flankGlass);
 
-    // Side interior acoustic walls (South side +1 has open 1.3m x 2.35m doorway matching 3F exterior staircase!)
+    // Side interior acoustic walls (South side +1 has open 1.3m x 2.35m doorway matching 3F exterior staircase at X=-6.3!)
     if (side === 1) {
-      const swW = new THREE.Mesh(new THREE.BoxGeometry(1.15, 4.05, 0.16), mats.architectWall);
-      swW.position.set(-5.48, 2.04, 5.42);
+      const swW = new THREE.Mesh(new THREE.BoxGeometry(2.60, 4.05, 0.16), mats.architectWall);
+      swW.position.set(-8.25, 2.04, 6.02);
       group.add(swW);
-      const swE = new THREE.Mesh(new THREE.BoxGeometry(3.35, 4.05, 0.16), mats.architectWall);
-      swE.position.set(-1.98, 2.04, 5.42);
+      const swE = new THREE.Mesh(new THREE.BoxGeometry(5.35, 4.05, 0.16), mats.architectWall);
+      swE.position.set(-2.98, 2.04, 6.02);
       group.add(swE);
       const swTop = new THREE.Mesh(new THREE.BoxGeometry(1.30, 1.68, 0.16), mats.architectWall);
-      swTop.position.set(-4.30, 3.24, 5.42);
+      swTop.position.set(-6.30, 3.24, 6.02);
       group.add(swTop);
     } else {
-      const sideRearWall = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.05, 0.16), mats.architectWall);
-      sideRearWall.position.set(-3.1, 2.04, side * 5.42);
+      const sideRearWall = new THREE.Mesh(new THREE.BoxGeometry(9.25, 4.05, 0.16), mats.architectWall);
+      sideRearWall.position.set(-4.92, 2.04, side * 6.02);
       group.add(sideRearWall);
     }
     const sideGlass = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 3.8), mats.glass);
-    sideGlass.position.set(1.05, 2.02, side * 5.45);
+    sideGlass.position.set(1.05, 2.02, side * 6.05);
     group.add(sideGlass);
     // Warm amber vertical accent strip inside inner pier
     const pierGlow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.66, 0.03), mats.amberCove);
@@ -1146,10 +1146,10 @@ function buildControlRoom3D() {
   // ── 7) FLANKING AUXILIARY LIVE HD CCTV SCREENS ON SIDE WALLS + REAR 42U SERVER RACKS ──
   const wallCctvScreens = [];
   const auxSpecs = [
-    { camIdx: 1, pos: [-1.45, 2.35, -5.26], rotY: 0 },
-    { camIdx: 3, pos: [-3.55, 2.35, -5.26], rotY: 0 },
-    { camIdx: 4, pos: [-1.45, 2.35, 5.26], rotY: Math.PI },
-    { camIdx: 6, pos: [-3.55, 2.35, 5.26], rotY: Math.PI },
+    { camIdx: 1, pos: [-1.85, 2.35, -5.88], rotY: 0 },
+    { camIdx: 3, pos: [-4.45, 2.35, -5.88], rotY: 0 },
+    { camIdx: 4, pos: [-1.85, 2.35, 5.88], rotY: Math.PI },
+    { camIdx: 6, pos: [-4.45, 2.35, 5.88], rotY: Math.PI },
   ];
   for (const spec of auxSpecs) {
     const scr = createCanvasScreen(480, 270);
@@ -1168,18 +1168,18 @@ function buildControlRoom3D() {
     wallCctvScreens.push({ ...spec, ...scr });
   }
 
-  // Rear 42U Server / SCADA / NVR Racks along west back wall
+  // Rear 42U Server / SCADA / NVR Racks tucked cleanly back along west wall (X = -8.85m, 5.2m behind camera!)
   const rackLeds = [];
   const ledGeo = new THREE.BoxGeometry(0.03, 0.04, 0.08);
   const ledColors = [0x22c55e, 0x38bdf8, 0xf59e0b];
   for (let r = 0; r < 3; r += 1) {
-    const rz = -2.4 + r * 2.4;
+    const rz = -2.6 + r * 2.6;
     const rack = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.45, 1.15), mats.bezel);
-    rack.position.set(-5.25, 1.3, rz);
+    rack.position.set(-8.85, 1.3, rz);
     group.add(rack);
     for (let u = 0; u < 8; u += 1) {
       const led = new THREE.Mesh(ledGeo, new THREE.MeshBasicMaterial({ color: ledColors[(r + u) % ledColors.length] }));
-      led.position.set(-4.78, 0.48 + u * 0.24, rz - 0.34 + (u % 3) * 0.22);
+      led.position.set(-8.38, 0.48 + u * 0.24, rz - 0.34 + (u % 3) * 0.22);
       group.add(led);
       rackLeds.push({ mesh: led, phase: r * 2.1 + u * 0.9 });
     }
