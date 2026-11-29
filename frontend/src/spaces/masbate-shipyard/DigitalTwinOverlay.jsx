@@ -109,8 +109,8 @@ export function CctvMonitorOverlay({
             <canvas
               ref={canvasRef}
               className={dt.monitorCanvas}
-              width={mode === "full" ? 960 : mode === "quad" ? 640 : 480}
-              height={mode === "full" ? 540 : mode === "quad" ? 360 : 270}
+              width={mode === "full" ? 1280 : mode === "quad" ? 1280 : 640}
+              height={mode === "full" ? 720 : mode === "quad" ? 720 : 360}
             />
           </div>
 

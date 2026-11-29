@@ -123,6 +123,9 @@
 
 .cctvFrame[data-mode="full"] .monitorWrap {
   aspect-ratio: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .monitorCanvas {
@@ -130,6 +133,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.cctvFrame[data-mode="full"] .monitorCanvas {
+  object-fit: contain;
+  background: #02060d;
 }
 
 .cctvControls {

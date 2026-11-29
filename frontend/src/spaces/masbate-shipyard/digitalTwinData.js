@@ -11,11 +11,11 @@
 
 export const CONTROL_ROOM_ORIGIN = [-44.0, -22.0, 13.0];
 
-/** Chief operator eye-level viewpoint inside the 3D Integrated Control Room looking at the live video wall & out over the dock. */
+/** Chief operator eye-level viewpoint inside the 3D Executive Integrated Control Room (FIG. 9-1 framing). */
 export const CONTROL_ROOM_VIEW = {
-  pos: [-47.8, -22.0, 15.15],
-  target: [-35.5, -22.0, 14.35],
-  lens: 22,
+  pos: [-46.95, -22.0, 14.92],
+  target: [-39.5, -22.0, 14.88],
+  lens: 24,
 };
 
 /** @type {Array<{ id: string, code: string, label: string, zone: string, pos: number[], target: number[], fov: number, poleHeight: number, bitrate: string }>} */
