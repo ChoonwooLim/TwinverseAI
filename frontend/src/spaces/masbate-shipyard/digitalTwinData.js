@@ -9,12 +9,12 @@
  * All positions are authored in Blender Z-up metres matching scripts/siteplan.py & views.js.
  */
 
-export const CONTROL_ROOM_ORIGIN = [-44.0, -22.0, 13.0];
+export const CONTROL_ROOM_ORIGIN = [-124.0, -24.0, 7.10];
 
-/** Chief operator eye-level viewpoint inside the 3D Executive Integrated Control Room (FIG. 9-1 framing). */
+/** Chief operator eye-level viewpoint inside the 3D Executive Integrated Control Room (3F west-perimeter Operations & Control Building). */
 export const CONTROL_ROOM_VIEW = {
-  pos: [-47.38, -22.0, 14.96],
-  target: [-39.5, -22.0, 14.80],
+  pos: [-127.38, -24.0, 9.06],
+  target: [-119.5, -24.0, 8.90],
   lens: 24,
 };
 

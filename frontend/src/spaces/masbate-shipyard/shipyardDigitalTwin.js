@@ -875,39 +875,45 @@ function buildControlRoom3D() {
     leafGreen: new THREE.MeshStandardMaterial({ color: 0x2c5e3b, roughness: 0.65, metalness: 0.05, side: THREE.DoubleSide }),
   };
 
-  // ── 1) Exterior Architectural Support Tower down to Apron (Y = -13..0) ──
-  const colGeo = new THREE.BoxGeometry(0.55, 13.0, 0.55);
-  for (const sx of [-4.8, 0.5, 4.6]) {
-    for (const sz of [-4.6, 4.6]) {
-      const col = new THREE.Mesh(colGeo, mats.steelDark);
-      col.position.set(sx, -6.5, sz);
-      col.castShadow = true;
-      col.receiveShadow = true;
-      group.add(col);
-    }
+  // ── 1) REALISTIC 3-STOREY MASBATE SHIPYARD CONTROL & OPERATIONS BUILDING EXTERIOR (GLB!) ──
+  // Located on west perimeter (-124, -24) with zero yard interference; matches OFFICE/MESS/SHED
+  // architecture: concrete plinth, warm ivory modular cladding, marine-navy steel columns/belts/sun-visor,
+  // overhanging corrugated zinc roof, walkable 1F->2F->3F galvanized steel stairs, AC units & radar mast!
+  if (typeof window !== "undefined") {
+    const bldgLoader = new GLTFLoader();
+    bldgLoader.load(
+      "/assets/spaces/masbate-shipyard/control_room_building.glb",
+      (gltf) => {
+        const bldgRoot = gltf.scene;
+        bldgRoot.name = "control_room_building_glb";
+        bldgRoot.traverse((n) => {
+          if (n.isMesh) {
+            n.castShadow = true;
+            n.receiveShadow = true;
+          }
+        });
+        group.add(bldgRoot);
+      },
+      undefined,
+      () => {},
+    );
   }
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.45, 11.4), mats.steelDark);
-  slab.position.set(-0.2, -0.22, 0);
-  slab.receiveShadow = true;
-  slab.castShadow = true;
-  group.add(slab);
 
-  // Polished dark basalt-slate floor
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.08, 10.8), mats.floorSlate);
-  floor.position.set(-0.2, 0.04, 0);
+  // Interior 3F basalt-slate floor & acoustic ceiling (nested cleanly inside exterior shipyard building shell!)
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(10.3, 0.08, 10.9), mats.floorSlate);
+  floor.position.set(-0.82, 0.04, 0);
   floor.receiveShadow = true;
   group.add(floor);
 
-  // ── 2) Dark Coffered Ceiling + Iconic Warm-Gold Circular Ceiling Halo Light! ──
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.36, 11.6), mats.ceilingDark);
-  roof.position.set(-0.2, 4.24, 0);
-  roof.castShadow = true;
+  // ── 2) Dark Coffered Acoustic Ceiling + Iconic Warm-Gold Circular Ceiling Halo Light! ──
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.16, 11.0), mats.ceilingDark);
+  roof.position.set(-0.82, 4.18, 0);
   group.add(roof);
 
   // Coffered soffit panels around perimeter
   for (const sz of [-4.6, 4.6]) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.22, 1.4), mats.architectWall);
-    beam.position.set(-0.2, 3.96, sz);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.22, 1.4), mats.architectWall);
+    beam.position.set(-0.82, 3.96, sz);
     group.add(beam);
   }
 
@@ -984,10 +990,22 @@ function buildControlRoom3D() {
     flankGlass.rotation.y = Math.PI / 2 - side * 0.34;
     group.add(flankGlass);
 
-    // Side walls (partial solid rear + panoramic side glass forward)
-    const sideRearWall = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.05, 0.24), mats.architectWall);
-    sideRearWall.position.set(-3.1, 2.04, side * 5.45);
-    group.add(sideRearWall);
+    // Side interior acoustic walls (South side +1 has open 1.3m x 2.35m doorway matching 3F exterior staircase!)
+    if (side === 1) {
+      const swW = new THREE.Mesh(new THREE.BoxGeometry(1.15, 4.05, 0.16), mats.architectWall);
+      swW.position.set(-5.48, 2.04, 5.42);
+      group.add(swW);
+      const swE = new THREE.Mesh(new THREE.BoxGeometry(3.35, 4.05, 0.16), mats.architectWall);
+      swE.position.set(-1.98, 2.04, 5.42);
+      group.add(swE);
+      const swTop = new THREE.Mesh(new THREE.BoxGeometry(1.30, 1.68, 0.16), mats.architectWall);
+      swTop.position.set(-4.30, 3.24, 5.42);
+      group.add(swTop);
+    } else {
+      const sideRearWall = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.05, 0.16), mats.architectWall);
+      sideRearWall.position.set(-3.1, 2.04, side * 5.42);
+      group.add(sideRearWall);
+    }
     const sideGlass = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 3.8), mats.glass);
     sideGlass.position.set(1.05, 2.02, side * 5.45);
     group.add(sideGlass);
