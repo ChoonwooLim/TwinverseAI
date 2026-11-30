@@ -4,11 +4,14 @@
  * seamless 5-guide character switching (without tearing down the GPU session) +
  * administrator-only UE 5.8 source archive download.
  */
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import axios from "axios";
 import { findPreset, findPresetCategory } from "../../data/productPresets";
 import { canViewAdminMedia } from "../../data/presetMedia";
 import { readToken, readUser, tokenSecondsLeft } from "../../services/session";
+import { fetchCharacter } from "../../services/charactersApi";
+import { VIEWER_TYPES, resolveCharacterViewer } from "../../characters/web3d/web3dLogic";
 import { useReducedMotion } from "../../spaces/useMediaQuery";
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -43,6 +46,7 @@ import productStyles from "./Product.module.css";
 import styles from "./CharacterViewerPage.module.css";
 
 const CATEGORY_SLUG = "character";
+const Web3DCharacterView = lazy(() => import("../../characters/web3d/Web3DCharacterView"));
 
 function CharacterShowroom({ preset, category }) {
   const navigate = useNavigate();
@@ -599,28 +603,97 @@ function CharacterShowroom({ preset, category }) {
 
 export default function CharacterViewerPage() {
   const { presetId } = useParams();
+  const location = useLocation();
   const category = findPresetCategory(CATEGORY_SLUG);
   const preset = findPreset(CATEGORY_SLUG, presetId);
   const routeKind = resolveCharacterRoute(preset);
+
+  const [dynamicState, setDynamicState] = useState({ status: "idle", id: null, data: null });
+
+  const token = readToken();
+  const isSignedIn = (tokenSecondsLeft(token) ?? 0) > 0;
+  const isAdmin = isSignedIn && canViewAdminMedia(readUser(), token);
+
+  useEffect(() => {
+    if (preset || !presetId) {
+      return undefined;
+    }
+    let alive = true;
+    const controller = new AbortController();
+
+    fetchCharacter(presetId, { signal: controller.signal })
+      .then((data) => {
+        if (!alive) return;
+        setDynamicState({ status: "ready", id: presetId, data });
+      })
+      .catch((err) => {
+        if (!alive || axios.isCancel(err)) return;
+        setDynamicState({ status: "not-found", id: presetId, data: null });
+      });
+
+    return () => {
+      alive = false;
+      controller.abort();
+    };
+  }, [preset, presetId]);
 
   if (routeKind === "detail") {
     return <PresetDetailPage categorySlug={CATEGORY_SLUG} />;
   }
 
-  if (routeKind !== "viewer") {
-    return (
-      <div className={productStyles.page}>
-        <header className={productStyles.pageHeader}>
-          <span className={productStyles.overline}>Product · 캐릭터 프리셋</span>
-          <h1 className={productStyles.title}>찾을 수 없는 캐릭터입니다.</h1>
-        </header>
-        <Link to={`/product/${CATEGORY_SLUG}`} className={productStyles.textLink}>
-          캐릭터 프리셋 목록으로 돌아가기
-        </Link>
-      </div>
-    );
+  if (routeKind === "viewer") {
+    // Intentionally omit `key={preset.id}` so switching guides preserves the live pixel-streaming session.
+    return <CharacterShowroom preset={preset} category={category} />;
   }
 
-  // Intentionally omit `key={preset.id}` so switching guides preserves the live pixel-streaming session.
-  return <CharacterShowroom preset={preset} category={category} />;
+  // Dynamic/registered character (Web3D viewer)
+  if (!preset && presetId) {
+    if (dynamicState.status === "idle" || dynamicState.status === "loading" || dynamicState.id !== presetId) {
+      return (
+        <div className={productStyles.page}>
+          <header className={productStyles.pageHeader}>
+            <span className={productStyles.overline}>Product · 캐릭터 프리셋</span>
+            <h1 className={productStyles.title}>캐릭터 정보를 불러오는 중…</h1>
+          </header>
+        </div>
+      );
+    }
+
+    if (dynamicState.status === "ready" && dynamicState.data) {
+      const resolved = resolveCharacterViewer(dynamicState.data);
+      if (resolved.viewer === VIEWER_TYPES.WEB3D) {
+        return (
+          <Suspense
+            fallback={
+              <div className={productStyles.page}>
+                <header className={productStyles.pageHeader}>
+                  <span className={productStyles.overline}>Product · 실시간 3D 캐릭터 뷰어</span>
+                  <h1 className={productStyles.title}>3D 뷰어 모듈을 준비하는 중…</h1>
+                </header>
+              </div>
+            }
+          >
+            <Web3DCharacterView
+              key={dynamicState.data.id}
+              character={dynamicState.data}
+              isAdmin={isAdmin}
+              autoStart={Boolean(location.state?.autoStart)}
+            />
+          </Suspense>
+        );
+      }
+    }
+  }
+
+  return (
+    <div className={productStyles.page}>
+      <header className={productStyles.pageHeader}>
+        <span className={productStyles.overline}>Product · 캐릭터 프리셋</span>
+        <h1 className={productStyles.title}>찾을 수 없는 캐릭터입니다.</h1>
+      </header>
+      <Link to={`/product/${CATEGORY_SLUG}`} className={productStyles.textLink}>
+        캐릭터 프리셋 목록으로 돌아가기
+      </Link>
+    </div>
+  );
 }

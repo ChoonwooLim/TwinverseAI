@@ -7,3 +7,4 @@ from .document import Document
 from .ps2_session import PS2Session
 from .openclaw_chat import OpenClawConversation, OpenClawMessage
 from .email_report import EmailReport, EmailReportDecision
+from .character_asset import CharacterAsset
