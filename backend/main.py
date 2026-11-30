@@ -16,7 +16,7 @@ from slowapi.errors import RateLimitExceeded
 from rate_limit import limiter
 import database
 from database import create_db_and_tables
-from routers import auth, admin, docs, skills, plugins, boards, comments, files, news, ps2_spawner, ps2_stream, npc, npc_agent, admin_openclaw, admin_openclaw_console, design_md, email_reports, mintac, presets
+from routers import auth, admin, docs, skills, plugins, boards, comments, files, news, ps2_spawner, ps2_stream, npc, npc_agent, admin_openclaw, admin_openclaw_console, design_md, email_reports, mintac, presets, characters
 from upload_paths import get_uploads_dir as _get_uploads_dir, resolve_public_upload
 
 
@@ -523,6 +523,7 @@ app.include_router(email_reports.worker_router, prefix="/api/email-reports", tag
 app.include_router(email_reports.admin_router, prefix="/api/admin/email-reports", tags=["admin-email-reports"])
 app.include_router(presets.router, prefix="/api/presets", tags=["presets"])
 app.include_router(mintac.router, prefix="/api/presets/mintac", tags=["mintac"])
+app.include_router(characters.router, prefix="/api/characters", tags=["characters"])
 
 # UE 5.9 web (Wasm/WebGPU) builds — must stay registered before the SPA catch-all below.
 from ue_web import router as ue_web_router

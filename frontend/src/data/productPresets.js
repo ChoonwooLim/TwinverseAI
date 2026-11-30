@@ -131,6 +131,7 @@ function makeCrypworldGuide({ id, shortId, name, region, gate, gateColorName, ac
     id,
     name,
     summary,
+    viewer: "metahuman-stream",
     tool: "Unreal Engine 5.8 MetaHuman",
     tags: ["메타휴먼", "크립월드", region, gateColorName],
     thumbnail: characterThumbnails[`../characters/${shortId}/thumbnail.jpg`],
@@ -177,8 +178,12 @@ export const PRESET_CATEGORIES = [
   {
     slug: "character",
     label: "캐릭터 프리셋",
-    desc: "영상과 웹사이트, 3D 공간에 일관되게 등장하는 메타휴먼 안내원의 외형·성격과 언리얼 엔진 실시간 쇼룸을 모읍니다.",
-    holds: ["언리얼 엔진 5.8 메타휴먼 실시간 스트리밍 쇼룸과 보유 동작 전체", "외형·의상·관문 색 설정", "성격·역할 프로필 및 관리자용 원본 소스"],
+    desc: "언리얼 엔진 메타휴먼 실시간 쇼룸과 GLB·VRM·FBX·OBJ 등 웹 3D 캐릭터 모델을 형식별 뷰어로 모아 봅니다.",
+    holds: [
+      "언리얼 엔진 5.8 메타휴먼 실시간 스트리밍 쇼룸과 보유 동작 전체",
+      "GLB·glTF·VRM·FBX·OBJ·DAE·PLY·STL 실시간 브라우저 3D 뷰어",
+      "외형·동작·표정·메쉬 정보 및 관리자용 캐릭터 등록·원본 다운로드",
+    ],
     items: [
       makeCrypworldGuide({
         id: "crypworld-guide-jia",

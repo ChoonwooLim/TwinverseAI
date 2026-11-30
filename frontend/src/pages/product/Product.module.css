@@ -21,6 +21,42 @@
   margin-bottom: var(--sp-8, 2rem);
 }
 
+.headerTopRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-4, 1rem);
+}
+
+.headerTitleWrap {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.registerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0 1.2rem;
+  font-family: var(--font-body, 'Inter'), sans-serif;
+  font-size: var(--text-sm, 0.85rem);
+  font-weight: 700;
+  color: #07131a;
+  background: var(--neon-cyan, #00d4ff);
+  border: 0;
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: 0 8px 24px rgba(0, 212, 255, 0.24);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.registerBtn:hover {
+  background: #33ddff;
+}
+
 .overline {
   display: block;
   font-family: var(--font-body, 'Inter'), sans-serif;
@@ -317,6 +353,53 @@
 .characterLiveBadge {
   color: var(--text-secondary, #cccccc);
   border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.characterPrivateBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  font-family: var(--font-body, 'Inter'), sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  border-radius: 100px;
+  color: #fde68a;
+  background: rgba(120, 53, 15, 0.82);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.characterFormatFallback {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(ellipse 75% 65% at 50% 34%, color-mix(in srgb, var(--card-accent) 30%, transparent) 0%, transparent 68%),
+    linear-gradient(180deg, #0d1328 0%, #070b17 100%);
+}
+
+.characterFormatSvg {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  color: color-mix(in srgb, var(--card-accent) 72%, #ffffff);
+}
+
+.characterFormatCode {
+  position: relative;
+  padding: 0.15rem 0.6rem;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  background: rgba(8, 12, 26, 0.78);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 52%, rgba(255, 255, 255, 0.2));
+  border-radius: 100px;
 }
 
 .characterRole {
