@@ -14,5 +14,6 @@ httpx
 paramiko==3.5.0
 websockets==13.1
 apscheduler==3.10.4
+tzdata  # time zone data for zoneinfo on Windows (Asia/Seoul in routers/email_reports.py)
 pytest>=8.0
 pytest-asyncio>=0.23

@@ -1,2 +1,8 @@
 # POSIX entrypoints must remain executable from archives and Windows worktrees.
 *.sh text eol=lf
+
+# Windows batch files: cmd.exe needs CRLF line endings. The scripts must also stay plain ASCII:
+# on Korean Windows cmd reads them in code page 949 and a UTF-8 character makes it lose its place
+# in the file (backend/tests/test_windows_scripts.py checks this).
+*.bat text eol=crlf
+*.cmd text eol=crlf

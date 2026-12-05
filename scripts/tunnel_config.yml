@@ -1,27 +1,42 @@
-# Cloudflare Tunnel Config for TwinverseDesk PS2 GPU Server
-# =========================================================
+# Cloudflare Tunnel config of the Windows GPU PC (tunnel "twinverse-ps2")
+# ======================================================================
 # Copy this to: %USERPROFILE%\.cloudflared\config.yml
 # Or run: cloudflared tunnel --config scripts/tunnel_config.yml run twinverse-ps2
 #
 # Before using:
-# 1. Replace TUNNEL_ID with your actual tunnel ID
-# 2. Set up DNS records in Cloudflare dashboard:
-#    - ps2-api.twinverse.org → TUNNEL_ID
-#    - ps2.twinverse.org     → TUNNEL_ID
+# 1. Replace TUNNEL_ID with the actual tunnel ID
+# 2. DNS records in the Cloudflare dashboard point these hostnames at the tunnel:
+#    ps2-api.twinverse.org, ps2.twinverse.org, openclaw.twinverse.org
+#
+# IMPORTANT - this tunnel has TWO connectors: this PC and the server twinverse-ai (192.168.219.117,
+# /etc/cloudflared/config.yml there). Cloudflare sends each request to either connector, so BOTH configs
+# must list EVERY hostname of the tunnel and reach the same origin. A hostname that one connector cannot
+# serve answers 502 or 404 for a share of the requests (found on 2026-12-05, see docs/bugfix-log.md).
+#   - streaming backend and player run on this PC: here localhost, on twinverse-ai this PC's LAN address
+#   - the OpenClaw gateway runs on twinverse-ai: there localhost:18789, here its LAN proxy on port 18790
+# When the streaming stack moves to twinverse-ai (docs/pixel-streaming-server.md), change both files together.
 
 tunnel: TUNNEL_ID
 credentials-file: "%USERPROFILE%\\.cloudflared\\TUNNEL_ID.json"
 
 ingress:
-  # PS2 Spawner API (port 9000)
+  # Backend API of this PC (spawn / heartbeat / terminate), started by scripts/start_gpu_server.bat
   - hostname: ps2-api.twinverse.org
-    service: http://localhost:9000
+    service: http://localhost:8000
 
-  # Wilbur Player Page + WebRTC signaling (port 8080)
+  # Wilbur player page + WebRTC signaling
   - hostname: ps2.twinverse.org
     service: http://localhost:8080
     originRequest:
       noTLSVerify: true
+      httpHostHeader: ps2.twinverse.org
+
+  # OpenClaw gateway on twinverse-ai, through its LAN proxy (18790 -> 127.0.0.1:18789)
+  - hostname: openclaw.twinverse.org
+    service: http://192.168.219.117:18790
+    originRequest:
+      noTLSVerify: true
+      connectTimeout: 30s
 
   # Catch-all (required by cloudflared)
   - service: http_status:404

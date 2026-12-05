@@ -3,8 +3,8 @@ REM ============================================================
 REM Start Cloudflare Tunnel for PS2 GPU Server
 REM ============================================================
 REM Routes:
-REM   ps2-api.twinverse.org → localhost:9000 (Spawner API)
-REM   ps2.twinverse.org     → localhost:8080 (Wilbur Player)
+REM   ps2-api.twinverse.org -> localhost:9000 (Spawner API)
+REM   ps2.twinverse.org     -> localhost:8080 (Wilbur Player)
 REM ============================================================
 
 echo.

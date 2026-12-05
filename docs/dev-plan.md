@@ -60,3 +60,4 @@
 | Lucifer 미디어 변환 | 문서→PDF / 영상→장면설명 / 유튜브→자막, 5분 systemd 타이머 | 높음 | 완료 |
 | Lucifer 텔레그램 연동 | 봇 3종 ↔ OpenClaw 에이전트 바인딩 + 대화 미러링 (계획 3/4) | 높음 | 완료 |
 | Lucifer 전역 스킬 | `/lucifer` 스킬로 타 프로젝트에서도 동일 사용 (계획 4/4) | 중간 | 대기 |
+| 프리셋 상세 페이지 | 프리셋별 작업 기록 페이지 + 관리자 전용 영상·메모 (`/product/:category/:presetId`, `/api/presets/media`) | 중간 | 완료 |

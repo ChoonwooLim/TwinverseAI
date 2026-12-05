@@ -1896,3 +1896,65 @@ Ollama `inference compute library=CUDA`, qwen2.5:0.5b 576 tok/s·100% VRAM, wan-
 - main 푸시 후 운영 확인: `/health` 200, `/api/auth/refresh` 쿠키 없이 401, 가짜 쿠키로도 500 대신 401 (테이블 정상 생성 확인). 기존 로그인 세션은 쿠키가 없으므로 다음 로그인 1회부터 자동 로그인 적용.
 
 ---
+
+## 2026-11-18 (CineRecast 동영상 프리셋 — 상세 페이지 + 관리자 전용 영상, 업로드 경로 보안 수정)
+
+### 작업 요약
+
+| 카테고리 | 작업 내용 | 상태 |
+|----------|----------|------|
+| feat | 프리셋 라이브러리에 상세 페이지 추가 (`/product/:category/:presetId`) — 첫 프리셋 "CineRecast 참조 영상 재제작: 용을 탄 아이" 등록 | 완료 |
+| feat | 관리자 전용 프리셋 영상 경로 `GET /api/presets/media/{preset_id}/{filename}` (관리자 토큰 필수, 파일은 서버에만 보관) | 완료 |
+| fix | 공개 업로드 주소 `/uploads/{path}` 경로 탐색 차단 + `_private` 폴더 비공개화 | 완료 |
+
+### 세부 내용
+
+- *프리셋 내용*: 10초 참조 영상을 숏 단위로 재제작해 24초 단편으로 만든 공정 기록. 작업 과정 9단계, 생성 설정 표, 노하우 14가지, 특기할 사항, 남은 과제를 `frontend/src/data/presets/cineRecastDragon.js` 한 파일에 담았고, `productPresets.js` 의 `detail` 필드가 있는 프리셋만 상세 페이지가 생긴다.
+- *공개 범위*: 저장소가 공개이므로 영상은 저장소에 넣지 않았다. 원본 영화 화면이 들어간 비교 영상과 아이 얼굴이 나오는 완성본은 `access: "admin"` 으로 두어 관리자만 볼 수 있고, 로그인하지 않은 방문자에게는 요청 자체를 보내지 않는 자리 표시만 보인다. 공개 글에 두기 곤란한 메모(원본과 거의 같은 컷, 닮은 디자인)는 서버의 `notes.json` 으로 옮겨 관리자 전용 메모 블록으로 보여 준다.
+- *서버 파일 위치*: `UPLOAD_DIR/_private/presets/<presetId>/` (운영 서버 볼륨 `_volumes/uploads/_private/presets/cine-recast-dragon-rider/` 에 영상 2개, 포스터 2개, 메모 1개). 새 빌드가 배포돼 `_private` 차단이 확인된 뒤에 올렸다.
+- *보안 수정*: 기존 `/uploads/{filename:path}` 는 요청 경로를 업로드 폴더에 그대로 이어 붙여, 인코딩한 `..` 로 폴더 밖 파일까지 내줄 수 있었다. `backend/upload_paths.py` 의 `resolve_public_upload` 가 경로를 해석한 뒤 업로드 폴더 안의 일반 파일만 돌려주고 `_private` 구간과 심볼릭 링크 탈출을 거부한다. 운영 컨테이너 안에서 직접 호출해 404 를 확인했다(공개 주소로는 엣지가 경로를 정규화해 SPA 페이지가 나온다).
+- *검증*: 백엔드 신규 테스트 59건, 프론트 vitest 131건, 빌드, 격리된 headless 브라우저 검사(로그아웃 상태에서 미디어 요청 0건, 관리자 상태에서 blob 재생) 통과. main 푸시 `f4a8ceb` 후 새 컨테이너 생성과 번들 해시 변경으로 배포 확인.
+- 같은 날 독립 저장소 `cine-recast` 에 도구 코드(숏별 생성, 사운드, 원본에 없는 숏)와 작업 기록 문서를 올렸다(이 저장소 범위 밖).
+
+### 다음 세션 참고
+
+- 실제 관리자 로그인 상태의 영상 재생은 사람이 한 번 확인해야 한다(토큰을 만들어 시험하지 않았다).
+- `backend/tests/test_auth_remember_device.py` 12건은 `httpx` 0.28 + starlette 0.35 조합에서 TestClient 가 깨져 원래부터 오류다. `requirements.txt` 의 `httpx` 가 버전 고정이 아니어서 생기며, 운영 동작과는 무관하다.
+
+---
+
+## 2026-12-05 (TwinverseDesk "Failed to start session" 복구 — 실행 스크립트 오독 + 터널 이중 커넥터)
+
+### 작업 요약
+
+| 카테고리 | 작업 내용 | 상태 |
+|----------|----------|------|
+| fix | GPU PC 스트리밍 백엔드 복구 — `start_gpu_server.bat` 를 ASCII + CRLF 로 고쳐 재기동 | 완료 |
+| fix | 터널 `twinverse-ps2` 의 커넥터 2개(GPU PC, twinverse-ai)가 같은 원본을 가리키도록 설정 정합화 | 완료 |
+| fix | `tzdata` 의존성 추가 (Windows 에서 `ZoneInfo("Asia/Seoul")` import 실패 방지) | 완료 |
+| docs | 스킬 뷰어에 새 스킬 3개 추가, Orbitron 서버 문서 갱신 | 완료 |
+
+### 세부 내용
+
+- *증상*: `/twinversedesk/launch` 에서 "Failed to start session", "스트리밍 서버 연결 확인 필요". `ps2-api.twinverse.org/health` 가 502, GPU PC 의 `localhost:8000` 무응답.
+- *원인 1 — 백엔드 미기동*: GPU PC 가 2026-12-03 16:16 에 재부팅된 뒤 스트리밍 서버가 올라오지 않았다. 실행 스크립트는 시작 프로그램, 실행 키, 예약 작업 어디에도 등록돼 있지 않았다(`scripts/install_autostart.bat` 는 있으나 적용되지 않은 상태).
+- *원인 2 — 실행 스크립트 오독*: `scripts/start_gpu_server.bat` 의 REM·echo 줄에 UTF-8 긴 줄표(—)가 8개 있었고 작업 폴더의 파일은 LF 줄바꿈이었다. 한국어 Windows 의 cmd 는 배치 파일을 cp949 로 읽으므로 긴 줄표의 바이트를 2바이트 문자의 앞 바이트로 잘못 읽고, 파일 안의 위치를 잃어 뒤 줄의 조각(`thon`, `ho`, `M`, `errorlevel`)을 명령으로 실행했다. uvicorn 을 띄우는 줄이 깨져 백엔드가 뜨지 않았고 헬스 검사 실패로 창이 `pause` 에서 멈췄다. 2026-04-10 의 `.env` cp949 사고와 같은 계열이다.
+- *원인 3 — 터널 이중 커넥터*: 터널 `twinverse-ps2` 에는 커넥터가 둘이다(GPU PC 와 twinverse-ai 서버의 systemd `cloudflared`). Cloudflare 는 요청을 둘 중 아무 쪽으로나 보내는데, twinverse-ai 쪽 설정(2026-04-15, Linux 이전 설계 때 작성)은 `ps2-api → localhost:9000`, `ps2 → localhost:8080` 으로 아무것도 듣지 않는 포트를 가리켰고, GPU PC 쪽 설정에는 `openclaw.twinverse.org` 규칙이 없었다. 그래서 GPU PC 터널이 꺼져 있으면 PS2 가 전부 502, 켜져 있으면 플레이어 주소의 약 37% 가 502, OpenClaw 주소의 일부가 404 였다(반복 요청으로 측정).
+- *조치*:
+  - 실행 스크립트 3개(`start_gpu_server.bat`, `setup_tunnel.bat`, `start_tunnel.bat`)를 ASCII 전용으로 바꾸고 `.gitattributes` 에 `*.bat text eol=crlf`, `*.cmd text eol=crlf` 추가. `backend/tests/test_windows_scripts.py` 가 비 ASCII 바이트와 규칙 누락을 잡는다.
+  - GPU PC 의 작업 폴더가 origin 보다 41커밋 뒤처져 있고 다른 세션의 미커밋 변경이 있어 pull 하지 않고, `scripts/start_gpu_server.bat` 한 파일만 같은 내용으로 고쳐 재기동했다(백엔드 8000, Wilbur 8080/8888, 터널).
+  - twinverse-ai `/etc/cloudflared/config.yml`: ps2 두 경로를 GPU PC LAN 주소(`192.168.219.100:8000`, `:8080`)로 변경, `httpHostHeader` 추가, 검증 후 서비스 재시작. 백업 `/etc/cloudflared/config.yml.bak-20261205`.
+  - GPU PC `%USERPROFILE%/.cloudflared/config.yml`: `openclaw.twinverse.org → http://192.168.219.117:18790`(게이트웨이 LAN 프록시) 규칙 추가 후 터널 재시작. 백업 `config.yml.bak-20261205`. 저장소의 견본 `scripts/tunnel_config.yml` 도 실제 설정에 맞췄다.
+  - 결과: `ps2-api`, `ps2`, `openclaw` 세 주소 모두 20회 중 20회 200.
+- *tzdata*: `backend/routers/email_reports.py` 가 모듈 수준에서 `ZoneInfo("Asia/Seoul")` 를 만들므로 Windows 에서는 `tzdata` 패키지가 필요하다. 시스템 Python 에는 있었지만 `backend/.venv` 에는 없어 그 환경으로 사전 점검을 돌리면 import 가 실패했다. `requirements.txt` 에 추가하고 가상환경에도 설치했다.
+- *스킬 뷰어*: `skills.json` 의 자동 발견 분류에 `/cine-recast`, `/realtime-3d-pipeline-qa`, `/unslop` 추가.
+
+### 다음 세션 참고
+
+- GPU PC 의 LAN 주소 `192.168.219.100` 은 DHCP 다. 주소가 바뀌면 twinverse-ai 쪽 터널의 ps2 경로가 다시 502 를 낸다. 공유기 예약이나 고정 주소가 필요하다.
+- GPU PC 재부팅 후에는 `scripts/start_gpu_server.bat` 를 직접 실행해야 한다(자동 시작 미등록). 등록하려면 `scripts/install_autostart.bat`.
+- GPU PC 작업 폴더(`C:/WORK/TwinverseAI`)는 origin/main 보다 41커밋 뒤처져 있다. 백엔드가 이 폴더의 코드로 돌기 때문에 최신 백엔드 변경이 GPU PC 에는 반영되지 않았다. `scripts/start_gpu_server.bat` 는 이번 커밋과 같은 내용으로 로컬 수정돼 있으므로 pull 전에 `git checkout -- scripts/start_gpu_server.bat` 로 되돌리면 충돌이 없다.
+- 스트리밍 스택을 twinverse-ai 로 옮기면(`docs/pixel-streaming-server.md`) 두 터널 설정을 함께 되돌려야 한다. 두 파일 머리말에 적어 두었다.
+- Orbitron: 12-04 자동 업데이트로 NVIDIA 라이브러리(580.196.07)와 로드된 커널 모듈(580.178.04)이 어긋나 `nvidia-smi` 가 실패한다. 재부팅 전까지 GPU 를 쓸 수 없다. 디스크는 85%(69GB 남음)이고 Docker 이미지·빌드 캐시에서 약 237GB 를 회수할 수 있다. 둘 다 조치하지 않고 기록만 했다(`docs/orbitron-server.md`).
+
+---

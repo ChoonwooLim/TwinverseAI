@@ -3,8 +3,8 @@ REM ============================================================
 REM Cloudflare Tunnel Setup for PS2 GPU Server
 REM ============================================================
 REM Exposes this PC's PS2 services to the internet:
-REM   - PS2 Spawner API (port 9000) → ps2-api.twinverse.org
-REM   - Wilbur Player (port 8080)   → ps2.twinverse.org
+REM   - PS2 Spawner API (port 9000) -> ps2-api.twinverse.org
+REM   - Wilbur Player (port 8080)   -> ps2.twinverse.org
 REM
 REM Prerequisites:
 REM   1. Install cloudflared: winget install Cloudflare.cloudflared
