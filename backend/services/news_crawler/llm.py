@@ -1,13 +1,15 @@
 """LLM analyzer for crawled news items.
 
-Tier 1 (default): Ollama qwen2.5:7b @ twinverse-ai:11434 — free, fast, Korean OK.
-Tier 2 (fallback): OpenClaw gpt-5.5 — frontier model, used when Ollama returns
-  invalid JSON or low confidence (<0.7) or fails outright.
+Tier 1 (default): local open-source LLM on twinverse-ai via services.local_llm —
+  Magnitude (Qwen4-35B-A3B, :10100) first, Ollama qwen2.5:7b (:11434) if Magnitude
+  is down. Free, private, Korean OK.
+Tier 2 (fallback): OpenClaw frontier model — used when tier 1 returns invalid JSON,
+  low confidence (< NEWS_LLM_CONFIDENCE_FLOOR) or fails outright.
 
 Design notes:
-- We force JSON-only output. Ollama's `format: json` enforces this server-side;
-  for OpenClaw (which doesn't have a JSON-mode flag), we instruct in the prompt
-  and parse defensively.
+- We force JSON-only output. Magnitude's `response_format: json_object` and
+  Ollama's `format: json` enforce this server-side; for OpenClaw (which doesn't
+  have a JSON-mode flag), we instruct in the prompt and parse defensively.
 - Prompt is pinned to a single role: classify + summarize + propose apply_action.
   No tool use. No multi-turn. Each call is stateless (random session key).
 - Output language: Korean (title/summary/content) for the admin UI; English
@@ -23,8 +25,11 @@ import re
 import uuid
 from typing import Optional
 
+import dataclasses
+
 import httpx
 
+from services import local_llm
 from services.openclaw_gateway import OpenClawGateway, OpenClawGatewayError
 from services.news_crawler.types import (
     APPLY_ACTION_TYPES,
@@ -37,9 +42,12 @@ logger = logging.getLogger("news_crawler.llm")
 
 # ── Config from env ─────────────────────────────────────────────
 
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://192.168.219.117:11434").rstrip("/")
+# Tier 1 engines/addresses come from services.local_llm (LOCAL_LLM_BACKENDS,
+# MAGNITUDE_URL, MAGNITUDE_API_KEY, OLLAMA_URL). Only the per-feature models live here.
+MAGNITUDE_MODEL = os.getenv("NEWS_MAGNITUDE_MODEL", "")  # empty = MAGNITUDE_MODEL
 OLLAMA_MODEL = os.getenv("NEWS_OLLAMA_MODEL", "qwen2.5:7b")
-OLLAMA_TIMEOUT = float(os.getenv("NEWS_OLLAMA_TIMEOUT", "60"))
+LOCAL_TIMEOUT = float(os.getenv("NEWS_LLM_TIMEOUT", os.getenv("NEWS_OLLAMA_TIMEOUT", "60")))
+LOCAL_MAX_TOKENS = int(os.getenv("NEWS_LLM_MAX_TOKENS", "4096"))
 
 OPENCLAW_WS_URL = os.getenv("OPENCLAW_WS_URL", "")
 OPENCLAW_TOKEN = os.getenv("OPENCLAW_TOKEN", "")
@@ -229,27 +237,30 @@ def _coerce_analysis(data: dict, *, llm_engine: str, raw: str) -> Optional[NewsA
     )
 
 
-# ── Tier 1: Ollama ──────────────────────────────────────────────
+# ── Tier 1: local LLM (Magnitude → Ollama) ──────────────────────
 
 
-async def _call_ollama(prompt: str) -> tuple[str, str]:
-    """Call Ollama. Returns (raw_text, engine_label). Raises on transport errors."""
-    payload = {
-        "model": OLLAMA_MODEL,
-        "messages": [{"role": "user", "content": prompt}],
-        "format": "json",  # qwen2.5 supports server-side JSON enforcement
-        "stream": False,
-        "options": {
-            "temperature": 0.2,
-            "num_ctx": 16384,
-        },
-    }
-    async with httpx.AsyncClient(timeout=OLLAMA_TIMEOUT) as client:
-        resp = await client.post(f"{OLLAMA_URL}/api/chat", json=payload)
-    resp.raise_for_status()
-    body = resp.json()
-    text = (body.get("message") or {}).get("content", "") or ""
-    return text, f"ollama:{OLLAMA_MODEL}"
+async def _call_local(prompt: str, backends: Optional[tuple[str, ...]] = None) -> tuple[str, str]:
+    """Ask the local engines. Returns (raw_text, engine_label) such as
+    "magnitude:qwen4-35b-a3b:gguf:iq3" or "ollama:qwen2.5:7b".
+    Raises local_llm.LocalLLMError when every engine fails.
+    """
+    config = local_llm.LocalLLMConfig.from_env()
+    if backends:
+        config = dataclasses.replace(config, backends=backends)
+    result = await local_llm.chat(
+        [{"role": "user", "content": prompt}],
+        magnitude_model=MAGNITUDE_MODEL or None,
+        ollama_model=OLLAMA_MODEL,
+        json_mode=True,
+        temperature=0.2,
+        num_ctx=16384,
+        max_tokens=LOCAL_MAX_TOKENS,
+        reasoning="none",
+        timeout=LOCAL_TIMEOUT,
+        config=config,
+    )
+    return result.text, result.engine
 
 
 # ── Tier 2: OpenClaw gpt-5.5 fallback ───────────────────────────
@@ -272,7 +283,7 @@ async def _call_openclaw(prompt: str) -> tuple[str, str]:
     if not agent_id:
         raise OpenClawGatewayError("OPENCLAW_NEWS_AGENT_ID not configured")
 
-    # Wrap with a JSON-only nudge since OpenClaw lacks Ollama's `format: json`.
+    # Wrap with a JSON-only nudge since OpenClaw lacks a server-side JSON mode.
     nudge = (
         "Reply with ONLY the JSON object described below. "
         "No prose, no markdown fence, no explanation.\n\n"
@@ -291,9 +302,9 @@ async def _call_openclaw(prompt: str) -> tuple[str, str]:
 async def analyze_item(item: RawItem) -> Optional[NewsAnalysis]:
     """Run the LLM analysis pipeline.
 
-    Tier 1 → Ollama qwen2.5:7b (JSON-mode).
-    Escalate to Tier 2 → OpenClaw gpt-5.5 if:
-      - Ollama transport fails
+    Tier 1 → local LLM, Magnitude then Ollama (JSON-mode).
+    Escalate to Tier 2 → OpenClaw if:
+      - every local engine fails
       - JSON parse fails
       - schema coercion fails (missing title_ko etc.)
       - confidence < CONFIDENCE_FLOOR
@@ -302,10 +313,10 @@ async def analyze_item(item: RawItem) -> Optional[NewsAnalysis]:
     """
     prompt = _build_prompt(item)
 
-    # ── Tier 1: Ollama ──────────────────────────────────────────
+    # ── Tier 1: local LLM ───────────────────────────────────────
     tier1_result: Optional[NewsAnalysis] = None
     try:
-        raw1, engine1 = await _call_ollama(prompt)
+        raw1, engine1 = await _call_local(prompt)
         data1 = _extract_json_object(raw1)
         if data1 is not None:
             tier1_result = _coerce_analysis(data1, llm_engine=engine1, raw=raw1)
@@ -313,13 +324,14 @@ async def analyze_item(item: RawItem) -> Optional[NewsAnalysis]:
             return tier1_result
         if tier1_result is not None:
             logger.info(
-                "ollama confidence %.2f below floor %.2f; escalating to OpenClaw [%s]",
+                "%s confidence %.2f below floor %.2f; escalating to OpenClaw [%s]",
+                engine1,
                 tier1_result.confidence,
                 CONFIDENCE_FLOOR,
                 item.source_url,
             )
-    except (httpx.HTTPError, OSError) as e:
-        logger.warning("ollama call failed: %s [%s]", e, item.source_url)
+    except local_llm.LocalLLMError as e:
+        logger.warning("local LLM failed: %s [%s]", e, item.source_url)
 
     # ── Tier 2: OpenClaw ────────────────────────────────────────
     try:
@@ -369,7 +381,12 @@ async def _smoke() -> int:
     import argparse
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--engine", choices=["ollama", "openclaw", "auto"], default="auto")
+    parser.add_argument(
+        "--engine",
+        choices=["auto", "local", "magnitude", "ollama", "openclaw"],
+        default="auto",
+        help="auto = full pipeline; local = Magnitude then Ollama; magnitude/ollama = that engine only",
+    )
     parser.add_argument("--from-url", help="fetch a URL as the source body (raw text)")
     args = parser.parse_args()
 
@@ -387,8 +404,9 @@ async def _smoke() -> int:
                 content_raw=r.text,
             )
 
-    if args.engine == "ollama":
-        raw, engine = await _call_ollama(_build_prompt(item))
+    if args.engine in ("local", "magnitude", "ollama"):
+        backends = None if args.engine == "local" else (args.engine,)
+        raw, engine = await _call_local(_build_prompt(item), backends)
         print(f"raw from {engine}:\n{raw[:1000]}\n")
         data = _extract_json_object(raw)
         result = _coerce_analysis(data or {}, llm_engine=engine, raw=raw) if data else None

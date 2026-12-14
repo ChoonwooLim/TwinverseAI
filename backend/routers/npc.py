@@ -5,8 +5,11 @@ UE5 Listen Server 호스트(= GPU PC 컨테이너) 가 Player Server RPC 수신 
 HTTP POST 요청을 보내고, 응답을 Multicast RPC 로 말풍선/채팅에 표시한다.
 
 공유 AI 정책 (C:\\WORK\\infra-docs\\ai-shared-registry.md SSOT 준수):
-- 1차: twinverse-ai (192.168.219.117) Ollama — 로컬, 무료, 기본 모델 gemma3:12b
-- 2차(폴백): Anthropic Claude API (NPC_LLM_FALLBACK=anthropic 일 때만)
+- 1차: twinverse-ai (192.168.219.117) Magnitude — 로컬, 무료, 기본 모델 Qwen4-35B-A3B
+       (NPC_MAGNITUDE_MODEL 로 NPC 전용 모델 지정 가능, 없으면 MAGNITUDE_MODEL)
+- 2차: 같은 서버의 Ollama — Magnitude 가 꺼져 있거나 실패할 때 (NPC_OLLAMA_MODEL, 기본 gemma3:12b)
+- 3차(폴백): Anthropic Claude API (NPC_LLM_FALLBACK=anthropic 일 때만)
+엔진 순서/주소는 services/local_llm.py (LOCAL_LLM_BACKENDS, MAGNITUDE_URL, OLLAMA_URL).
 """
 
 import os
@@ -17,13 +20,16 @@ from pydantic import BaseModel
 from rate_limit import limiter
 import httpx
 
+from services import local_llm
+
 logger = logging.getLogger("twinverse.npc")
 
 router = APIRouter()
 
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://192.168.219.117:11434")
+MAGNITUDE_MODEL = os.getenv("NPC_MAGNITUDE_MODEL", "")  # 비우면 MAGNITUDE_MODEL
 OLLAMA_MODEL = os.getenv("NPC_OLLAMA_MODEL", "gemma3:12b")
-OLLAMA_TIMEOUT = float(os.getenv("NPC_OLLAMA_TIMEOUT", "30.0"))
+# 말풍선 응답이라 오래 기다리지 않는다. 엔진 하나당 제한 시간.
+LOCAL_TIMEOUT = float(os.getenv("NPC_LLM_TIMEOUT", os.getenv("NPC_OLLAMA_TIMEOUT", "30.0")))
 
 FALLBACK = os.getenv("NPC_LLM_FALLBACK", "").lower()
 FALLBACK_API_KEY = os.getenv("NPC_LLM_FALLBACK_API_KEY", "")
@@ -78,10 +84,10 @@ async def npc_chat(request: Request, body: NPCChatRequest):
         messages.append({"role": "user", "content": f"[{body.sender_name}]: {body.message}"})
 
     try:
-        text = await _call_ollama(system_prompt, messages)
-        return NPCChatResponse(response=text, npc_id=body.npc_id, provider="ollama")
-    except Exception as e:
-        logger.warning(f"Ollama call failed ({e}); fallback={FALLBACK}")
+        result = await _call_local(system_prompt, messages)
+        return NPCChatResponse(response=result.text, npc_id=body.npc_id, provider=result.backend)
+    except Exception as e:  # 말풍선은 어떤 경우에도 500 을 내지 않는다
+        logger.warning(f"local LLM failed ({e}); fallback={FALLBACK}")
 
     if FALLBACK == "anthropic" and FALLBACK_API_KEY:
         try:
@@ -97,26 +103,21 @@ async def npc_chat(request: Request, body: NPCChatRequest):
     )
 
 
-async def _call_ollama(system_prompt: str, messages: list[dict]) -> str:
-    """Ollama /api/chat — twinverse-ai 공유 서버 (gemma3:12b 기본)."""
+async def _call_local(system_prompt: str, messages: list[dict]) -> local_llm.ChatResult:
+    """twinverse-ai 로컬 엔진 (Magnitude → Ollama). 추론(thinking)은 꺼서 바로 답한다."""
     full_messages = [{"role": "system", "content": system_prompt}] + messages
-    async with httpx.AsyncClient(timeout=OLLAMA_TIMEOUT) as client:
-        resp = await client.post(
-            f"{OLLAMA_URL}/api/chat",
-            json={
-                "model": OLLAMA_MODEL,
-                "messages": full_messages,
-                "stream": False,
-                "options": {"num_predict": LLM_MAX_TOKENS},
-            },
-        )
-        resp.raise_for_status()
-        data = resp.json()
-        return data["message"]["content"].strip()
+    return await local_llm.chat(
+        full_messages,
+        magnitude_model=MAGNITUDE_MODEL or None,
+        ollama_model=OLLAMA_MODEL,
+        max_tokens=LLM_MAX_TOKENS,
+        reasoning="none",
+        timeout=LOCAL_TIMEOUT,
+    )
 
 
 async def _call_anthropic(system_prompt: str, messages: list[dict]) -> str:
-    """Anthropic Messages API — 로컬 Ollama 실패 시 폴백."""
+    """Anthropic Messages API — 로컬 엔진(Magnitude·Ollama)이 모두 실패했을 때 폴백."""
     async with httpx.AsyncClient(timeout=30.0) as client:
         resp = await client.post(
             "https://api.anthropic.com/v1/messages",
