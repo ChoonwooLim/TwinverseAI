@@ -4,7 +4,7 @@ GPU-hosted, final-result simultaneous interpretation for authenticated meeting
 audio. The service receives PCM over one bounded WebSocket, splits utterances with
 energy VAD, transcribes with `faster-whisper`, and translates with a local LLM:
 Magnitude (`qwen4-35b-a3b`, loopback `127.0.0.1:10100`) first, with the Ollama
-`qwen2.5:7b` model behind it (`INTERPRETATION_TRANSLATION_BACKEND=auto`).
+`qwen3.5:9b` model behind it (`INTERPRETATION_TRANSLATION_BACKEND=auto`).
 
 The service is deployed independently on `twinverse-ai` and listens on **8201**.
 It does not modify or share the web application's process lifecycle.
@@ -207,7 +207,7 @@ Model defaults:
 | `MAGNITUDE_MODEL` | `qwen4-35b-a3b` (catalog id; the installed variant is resolved at start) |
 | `MAGNITUDE_API_KEY` | empty — loopback callers need no key; set only for a non-loopback `MAGNITUDE_URL` |
 | `OLLAMA_URL` | `http://192.168.219.117:11434` |
-| `OLLAMA_MODEL` | `qwen2.5:7b` |
+| `OLLAMA_MODEL` | `qwen3.5:9b` |
 
 Magnitude models must advertise `response_format` (structured output): every
 request is constrained to the exact `{"translations": {...}}` schema and the
@@ -285,7 +285,7 @@ On Windows, use `.venv\Scripts\python` for the final two commands.
   CTranslate2 starts. Host `ldconfig` does not need a global cuDNN entry.
 - Magnitude installed by `scripts/ai-server/install_magnitude.sh` (repo root)
   with `qwen4-35b-a3b` pulled, and/or Ollama reachable at `OLLAMA_URL` with
-  `qwen2.5:7b` already pulled. `auto` needs at least one of them.
+  `qwen3.5:9b` already pulled. `auto` needs at least one of them.
 - Enough Hugging Face cache space for `large-v3-turbo`.
 - The `live-interpretation` system user must be in the host's `video`/`render`
   groups when those groups exist. `scripts/deploy.sh` handles this idempotently.

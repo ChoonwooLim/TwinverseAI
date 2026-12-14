@@ -145,6 +145,7 @@ class OllamaTranslator:
             "stream": False,
             "format": output_schema,
             "keep_alive": "10m",
+            "think": False,
             "messages": [
                 {"role": "system", "content": _SYSTEM_PROMPT},
                 {"role": "user", "content": input_document},

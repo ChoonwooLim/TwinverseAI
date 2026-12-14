@@ -95,7 +95,7 @@ export default function ConfigTab() {
           <h3 className={styles.panelTitle}>배치 변경</h3>
           <p style={{ fontSize: "0.78rem", color: "#888", marginBottom: "0.5rem" }}>
             한 줄당 <code>key=value</code>. value는 JSON. 예: <br />
-            <code>plugins.entries.ollama.config.models=["qwen2.5:7b","qwen2.5:14b"]</code><br />
+            <code>plugins.entries.ollama.config.models=["qwen3.5:9b","qwen3.6:27b"]</code><br />
             <code>gateway.controlUi.allowedOrigins=["https://tvdesk.twinverse.org"]</code>
           </p>
           <textarea

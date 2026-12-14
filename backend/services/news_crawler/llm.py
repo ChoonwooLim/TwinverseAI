@@ -1,7 +1,7 @@
 """LLM analyzer for crawled news items.
 
 Tier 1 (default): local open-source LLM on twinverse-ai via services.local_llm —
-  Magnitude (Qwen4-35B-A3B, :10100) first, Ollama qwen2.5:7b (:11434) if Magnitude
+  Magnitude (Qwen4-35B-A3B, :10100) first, Ollama qwen3.5:9b (:11434) if Magnitude
   is down. Free, private, Korean OK.
 Tier 2 (fallback): OpenClaw frontier model — used when tier 1 returns invalid JSON,
   low confidence (< NEWS_LLM_CONFIDENCE_FLOOR) or fails outright.
@@ -45,7 +45,7 @@ logger = logging.getLogger("news_crawler.llm")
 # Tier 1 engines/addresses come from services.local_llm (LOCAL_LLM_BACKENDS,
 # MAGNITUDE_URL, MAGNITUDE_API_KEY, OLLAMA_URL). Only the per-feature models live here.
 MAGNITUDE_MODEL = os.getenv("NEWS_MAGNITUDE_MODEL", "")  # empty = MAGNITUDE_MODEL
-OLLAMA_MODEL = os.getenv("NEWS_OLLAMA_MODEL", "qwen2.5:7b")
+OLLAMA_MODEL = os.getenv("NEWS_OLLAMA_MODEL", "qwen3.5:9b")
 LOCAL_TIMEOUT = float(os.getenv("NEWS_LLM_TIMEOUT", os.getenv("NEWS_OLLAMA_TIMEOUT", "60")))
 LOCAL_MAX_TOKENS = int(os.getenv("NEWS_LLM_MAX_TOKENS", "4096"))
 
@@ -242,7 +242,7 @@ def _coerce_analysis(data: dict, *, llm_engine: str, raw: str) -> Optional[NewsA
 
 async def _call_local(prompt: str, backends: Optional[tuple[str, ...]] = None) -> tuple[str, str]:
     """Ask the local engines. Returns (raw_text, engine_label) such as
-    "magnitude:qwen4-35b-a3b:gguf:iq3" or "ollama:qwen2.5:7b".
+    "magnitude:qwen4-35b-a3b:gguf:iq3" or "ollama:qwen3.5:9b".
     Raises local_llm.LocalLLMError when every engine fails.
     """
     config = local_llm.LocalLLMConfig.from_env()

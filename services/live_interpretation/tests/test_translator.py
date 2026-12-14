@@ -20,7 +20,7 @@ def _transport(
 ) -> httpx.MockTransport:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/tags":
-            return httpx.Response(200, json={"models": [{"name": "qwen2.5:7b"}]})
+            return httpx.Response(200, json={"models": [{"name": "qwen3.5:9b"}]})
         assert request.url.path == "/api/chat"
         body = json.loads(request.content)
         assert body["stream"] is False

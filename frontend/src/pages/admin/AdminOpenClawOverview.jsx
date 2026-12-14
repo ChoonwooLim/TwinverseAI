@@ -169,7 +169,7 @@ export default function AdminOpenClawOverview() {
               </dd>
               <dt>폴백</dt>
               <dd>
-                <code>magnitude/qwen4-35b-a3b</code> (로컬 1순위) · <code>ollama/qwen2.5:7b</code> · <code>gemma3:12b</code>
+                <code>magnitude/qwen4-35b-a3b</code> (로컬 1순위) · <code>ollama/qwen3.5:9b</code> · <code>gemma3:12b</code>
               </dd>
               <dt>인증</dt>
               <dd>pairing + Ed25519 device key</dd>
@@ -520,7 +520,7 @@ export default function AdminOpenClawOverview() {
               디바이스 키 보관: <code>~/.deskrpg/openclaw-devices/{`{sha256(identityKey)}`}.json</code> · 페어링 미완료 시 errorCode <code>PAIRING_REQUIRED</code> (HTTP 409).
             </li>
             <li>
-              지원 모델: <code>openai-codex/gpt-6-astra</code>, <code>openai-codex/gpt-6.1-sol</code>, <code>claude-cli/claude-fable-5-2</code>, <code>magnitude/&lt;모델&gt;</code> (에이전트 탭 "Magnitude 모델 동기화" 후), <code>ollama/qwen2.5:7b</code>.
+              지원 모델: <code>openai-codex/gpt-6-astra</code>, <code>openai-codex/gpt-6.1-sol</code>, <code>claude-cli/claude-fable-5-2</code>, <code>magnitude/&lt;모델&gt;</code> (에이전트 탭 "Magnitude 모델 동기화" 후), <code>ollama/qwen3.5:9b</code>.
             </li>
           </ul>
         </div>

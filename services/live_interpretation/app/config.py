@@ -66,7 +66,7 @@ class Settings:
     whisper_allow_cpu_fallback: bool = False
     whisper_cpu_compute_type: str = "int8"
     ollama_url: str = "http://192.168.219.117:11434"
-    ollama_model: str = "qwen2.5:7b"
+    ollama_model: str = "qwen3.5:9b"
     # auto = Magnitude first, Ollama behind it; magnitude / ollama = that engine only.
     translation_backend: str = "auto"
     # The service runs on twinverse-ai itself: loopback callers need no API key.
@@ -106,7 +106,7 @@ class Settings:
             ollama_url=_validate_http_url(
                 "OLLAMA_URL", os.getenv("OLLAMA_URL", "http://192.168.219.117:11434")
             ),
-            ollama_model=os.getenv("OLLAMA_MODEL", "qwen2.5:7b"),
+            ollama_model=os.getenv("OLLAMA_MODEL", "qwen3.5:9b"),
             translation_backend=os.getenv("INTERPRETATION_TRANSLATION_BACKEND", "auto")
             .strip()
             .casefold(),

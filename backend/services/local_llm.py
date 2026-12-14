@@ -450,6 +450,7 @@ class OllamaClient:
         json_schema: Optional[dict[str, Any]] = None,
         num_ctx: Optional[int] = None,
         timeout: Optional[float] = None,
+        think: Optional[bool] = None,
     ) -> ChatResult:
         options: dict[str, Any] = {"num_predict": max_tokens}
         if temperature is not None:
@@ -457,6 +458,9 @@ class OllamaClient:
         if num_ctx:
             options["num_ctx"] = num_ctx
         body: dict[str, Any] = {"model": model, "messages": messages, "stream": False, "options": options}
+        if think is not None:
+            # qwen3.5 같은 추론 모델은 기본으로 thinking 을 켠다. 꺼야 수 초 안에 답한다.
+            body["think"] = think
         if json_schema is not None:
             body["format"] = json_schema
         elif json_mode:
@@ -543,6 +547,7 @@ async def chat(
                     json_schema=json_schema,
                     num_ctx=num_ctx,
                     timeout=timeout,
+                    think=False if reasoning == "none" else None,
                 )
         except BackendError as exc:
             logger.warning("local LLM backend %s failed: %s", backend, exc)

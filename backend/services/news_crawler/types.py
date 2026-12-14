@@ -44,5 +44,5 @@ class NewsAnalysis:
     apply_action: dict[str, Any]  # {"type": "...", ...}
     requires_approval: bool
     confidence: float  # 0..1, set by the LLM
-    llm_engine: str  # e.g. "magnitude:qwen4-35b-a3b:gguf:iq3", "ollama:qwen2.5:7b" or "openclaw:main"
+    llm_engine: str  # e.g. "magnitude:qwen4-35b-a3b:gguf:iq3", "ollama:qwen3.5:9b" or "openclaw:main"
     raw_response: Optional[str] = None  # for debugging
