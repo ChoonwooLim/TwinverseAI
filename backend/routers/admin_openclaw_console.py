@@ -28,6 +28,7 @@ from sqlmodel import Session, select
 from database import engine, get_session
 from deps import require_admin
 from models import User, OpenClawConversation, OpenClawMessage
+from services import local_llm
 from services import openclaw_cli as cli
 from services.openclaw_ssh import CONTAINER, ensure_configured, ssh_run
 from utils.ws_auth import authenticate_ws_first_message
@@ -128,9 +129,38 @@ def health(_: User = Depends(require_admin)) -> dict[str, Any]:
 
 @router.get("/models")
 def models_list_endpoint(_: User = Depends(require_admin)) -> dict[str, Any]:
-    """List Ollama models available on twinverse-ai (usable as agent backends)."""
+    """List agent-selectable models: Magnitude + Ollama on twinverse-ai and every
+    provider in `models.providers`. Magnitude models not yet synced come back
+    with `registered: false`."""
     ensure_configured()
     return {"models": cli.models_list()}
+
+
+@router.post("/models/magnitude-sync")
+def magnitude_sync_endpoint(_: User = Depends(require_admin)) -> dict[str, Any]:
+    """Register Magnitude's current model list as OpenClaw provider `magnitude`."""
+    return cli.magnitude_provider_sync()
+
+
+@router.get("/local-llm")
+async def local_llm_status_endpoint(_: User = Depends(require_admin)) -> dict[str, Any]:
+    """Local LLM health for the admin dashboard.
+
+    `direct` is what this backend process sees over HTTP (what NPC/news use);
+    `viaSsh` is what twinverse-ai itself sees on loopback. Server up but
+    `direct` failing = network path (LAN / firewall / MAGNITUDE_URL) problem.
+    """
+    direct = await local_llm.status()
+    via_ssh: dict[str, Any]
+    try:
+        ensure_configured()
+        models, error = await asyncio.to_thread(cli.magnitude_models_remote)
+        via_ssh = {"ok": error is None, "models": models, "error": error}
+    except HTTPException as exc:
+        via_ssh = {"ok": False, "models": [], "error": {"code": "ssh", "detail": str(exc.detail)[:200]}}
+    except Exception as exc:  # paramiko/socket errors: report, never 500 the dashboard
+        via_ssh = {"ok": False, "models": [], "error": {"code": "ssh", "detail": type(exc).__name__}}
+    return {"direct": direct, "viaSsh": via_ssh}
 
 
 def _read_gateway_token_from_container() -> str:

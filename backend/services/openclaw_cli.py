@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import base64
 import mimetypes
+import os
 import posixpath
 import re
 import shlex
@@ -23,6 +24,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from . import local_llm
 from .openclaw_ssh import (
     AGENT_ID_RE,
     CONFIG_KEY_RE,
@@ -655,7 +657,8 @@ def config_set_batch(pairs: dict[str, Any], *, dry_run: bool = False) -> dict[st
         _require(CONFIG_KEY_RE, k, "config key")
     payload = "\n".join(f"{k}={json.dumps(v, ensure_ascii=False)}" for k, v in pairs.items())
     remote_tmp = f"/tmp/openclaw-batch-{uuid.uuid4().hex}.env"
-    write_cmd = f"cat > {shlex.quote(remote_tmp)} <<'__TVAI_EOF__'\n{payload}\n__TVAI_EOF__"
+    # umask 077: values can be secrets (API keys) and /tmp is shared on the host.
+    write_cmd = f"umask 077; cat > {shlex.quote(remote_tmp)} <<'__TVAI_EOF__'\n{payload}\n__TVAI_EOF__"
     rc, _, err = ssh_run(write_cmd, timeout=20)
     if rc != 0:
         raise HTTPException(status_code=502, detail=f"failed to stage batch file: {err.strip()[:300]}")
@@ -676,6 +679,10 @@ def config_set_batch(pairs: dict[str, Any], *, dry_run: bool = False) -> dict[st
         return {"ok": True, "applied": len(pairs), "dryRun": dry_run, "output": out.strip()[:1500]}
     finally:
         ssh_run(f"rm -f {shlex.quote(remote_tmp)}", timeout=10)
+        ssh_run(
+            f"docker exec {shlex.quote(CONTAINER)} rm -f /tmp/openclaw-batch.env",
+            timeout=10,
+        )
 
 
 def config_set_with_validation(pairs: dict[str, Any]) -> dict[str, Any]:
@@ -740,11 +747,14 @@ def gateway_call(method: str, params: dict[str, Any] | None = None, *, timeout: 
 def models_list() -> list[dict[str, Any]]:
     """List all models selectable as an agent backend.
 
-    Two sources:
+    Three sources:
       1. Ollama (host `twinverse-ai:11434` REST API) — id = `ollama/<name>`.
       2. OpenClaw `models.providers` config — every provider (anthropic,
-         openai-codex, etc.) contributes its `models[]` array with id =
-         `<provider>/<modelId>`.
+         openai-codex, magnitude, etc.) contributes its `models[]` array with
+         id = `<provider>/<modelId>`.
+      3. Magnitude (host `twinverse-ai:10100`) models that are loaded/pulled but
+         not yet in `models.providers.magnitude` — returned with
+         `registered: False` so the UI can ask for a provider sync first.
     """
     ensure_configured()
     models: list[dict[str, Any]] = []
@@ -785,24 +795,150 @@ def models_list() -> list[dict[str, Any]]:
         for provider_name, provider_cfg in providers.items():
             if not isinstance(provider_cfg, dict):
                 continue
+            local = provider_name in LOCAL_PROVIDERS
             for entry in provider_cfg.get("models") or []:
                 if not isinstance(entry, dict):
                     continue
                 model_id = entry.get("id") or entry.get("name")
                 if not model_id:
                     continue
+                compat = entry.get("compat") if isinstance(entry.get("compat"), dict) else {}
                 models.append({
                     "id": f"{provider_name}/{model_id}",
                     "name": model_id,
                     "provider": provider_name,
                     "api": entry.get("api"),
-                    "cloud": True,
-                    "supportsTools": True,  # cloud providers generally support tools
+                    "cloud": not local,
+                    "registered": True,
+                    # cloud providers generally support tools; local ones say so in compat
+                    "supportsTools": bool(compat.get("supportsTools", True)),
+                    "contextWindow": entry.get("contextWindow"),
                 })
 
-    # cloud models bubble after Ollama tool-capable, before non-tool Ollama
-    models.sort(key=lambda x: (not x.get("supportsTools"), x.get("provider") != "ollama", x["id"]))
+    # --- Magnitude models not yet synced into models.providers --------------
+    known = {m["id"] for m in models}
+    live, _ = magnitude_models_remote()
+    for summary in live:
+        model_id = f"magnitude/{summary['id']}"
+        if model_id in known:
+            continue
+        models.append({
+            "id": model_id,
+            "name": summary["id"],
+            "provider": "magnitude",
+            "cloud": False,
+            "registered": False,
+            "supportsTools": summary["tools"],
+            "contextWindow": summary["contextLength"],
+            "vision": summary["vision"],
+        })
+
+    # local tool-capable first (Magnitude, then Ollama), then cloud, then non-tool;
+    # unregistered Magnitude entries sink to the bottom of their group.
+    models.sort(key=lambda x: (
+        not x.get("supportsTools"),
+        bool(x.get("cloud")),
+        x.get("provider") != "magnitude",
+        x.get("registered") is False,
+        x["id"],
+    ))
     return models
+
+
+# ---------------------------------------------------------------------------
+# Magnitude (local inference engine on twinverse-ai, port 10100)
+# ---------------------------------------------------------------------------
+
+LOCAL_PROVIDERS = frozenset({"magnitude", "ollama"})
+# As seen from the twinverse-ai host over SSH: loopback callers need no API key.
+_MAGNITUDE_LOCAL_MODELS_URL = "http://127.0.0.1:10100/inference/v1/models"
+_MAGNITUDE_ENV_FILE = "~/.magnitude/twinverse.env"
+
+
+def magnitude_models_remote() -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """Ask Magnitude on twinverse-ai for its models (via SSH + loopback curl).
+
+    Returns (summaries, error): `local_llm.model_summary` dicts, or ([], error)
+    when Magnitude is not installed / not running. Never raises for that case
+    so `models_list()` keeps working before the server install.
+    """
+    raw, error = magnitude_models_raw()
+    return [local_llm.model_summary(m) for m in raw], error
+
+
+def magnitude_models_raw() -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    cmd = f"curl -s --max-time 5 {shlex.quote(_MAGNITUDE_LOCAL_MODELS_URL)}"
+    rc, out, _ = ssh_run(cmd, timeout=10)
+    if rc != 0:
+        return [], {"code": "unreachable", "detail": "Magnitude(10100) 응답 없음 — 서버 설치/서비스 상태 확인"}
+    try:
+        payload = json.loads(out.strip() or "{}")
+    except json.JSONDecodeError:
+        return [], {"code": "bad_response", "detail": "Magnitude 모델 목록이 JSON 이 아님"}
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(data, list):
+        return [], {"code": "bad_response", "detail": "Magnitude 모델 목록 형식이 예상과 다름"}
+    return [m for m in data if isinstance(m, dict) and isinstance(m.get("id"), str)], None
+
+
+def _magnitude_api_key() -> str:
+    """MAGNITUDE_API_KEY (Orbitron secret) first, else the file the installer wrote."""
+    key = os.getenv("MAGNITUDE_API_KEY", "").strip()
+    if key:
+        return key
+    rc, out, _ = ssh_run(
+        f"sed -n 's/^MAGNITUDE_API_KEY=//p' {_MAGNITUDE_ENV_FILE}", timeout=10,
+    )
+    return out.strip().splitlines()[0].strip() if rc == 0 and out.strip() else ""
+
+
+def magnitude_provider_sync() -> dict[str, Any]:
+    """Write `models.providers.magnitude` so OpenClaw agents can use `magnitude/<id>`.
+
+    The gateway container reaches Magnitude over the LAN address (not loopback),
+    so the provider entry carries the API key. Newer gateway schemas accept the
+    same extended fields Magnitude's own connector writes; older ones reject
+    them, so we fall back to the minimal shape on a dry-run validation error.
+    """
+    ensure_configured()
+    raw, error = magnitude_models_raw()
+    if error:
+        raise HTTPException(status_code=502, detail=error["detail"])
+    if not raw:
+        raise HTTPException(
+            status_code=409,
+            detail="Magnitude 에 받아 둔 모델이 없습니다. 서버에서 `magnitude models pull <id>` 먼저 실행하세요.",
+        )
+    api_key = _magnitude_api_key()
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Magnitude API 키를 찾지 못했습니다 (MAGNITUDE_API_KEY 또는 서버의 ~/.magnitude/twinverse.env).",
+        )
+    base_url = os.getenv("MAGNITUDE_OPENCLAW_BASE_URL", "").strip() or local_llm.DEFAULT_OPENCLAW_BASE_URL
+
+    last_error: HTTPException | None = None
+    for extended in (True, False):
+        value = local_llm.openclaw_provider_config(raw, base_url=base_url, api_key=api_key, extended=extended)
+        pairs = {"models.providers.magnitude": value}
+        try:
+            config_set_batch(pairs, dry_run=True)
+        except HTTPException as exc:
+            if exc.status_code != 400:
+                raise
+            last_error = exc
+            continue
+        result = config_set_batch(pairs, dry_run=False)
+        _chown_config_to_node()
+        return {
+            "ok": True,
+            "baseUrl": value["baseUrl"],
+            "schema": "extended" if extended else "minimal",
+            "models": [f"magnitude/{m['id']}" for m in value["models"]],
+            "output": str(result.get("output", "")).replace(api_key, "***"),
+        }
+    detail = str(last_error.detail if last_error else "validation failed").replace(api_key, "***")
+    raise HTTPException(status_code=400, detail=detail)
 
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")

@@ -3,7 +3,9 @@ import api from "../../../services/api";
 import styles from "../AdminOpenClawConsole.module.css";
 
 // Minimal offline fallback only — real list comes from /api/.../models which
-// includes Ollama + every provider registered in models.providers.
+// includes Magnitude + Ollama on twinverse-ai and every provider registered in
+// models.providers. Magnitude models not yet registered come back with
+// registered:false until "Magnitude 모델 동기화" writes models.providers.magnitude.
 const DEFAULT_MODEL_ID = "openai-codex/gpt-6-astra";
 const FALLBACK_MODELS = [
   { id: DEFAULT_MODEL_ID, name: "GPT-6 Astra", supportsTools: true },
@@ -18,6 +20,7 @@ export default function AgentsTab() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [syncing, setSyncing] = useState(false);
 
   const load = useCallback(async (includeModels = false) => {
     setLoading(true); setErr("");
@@ -53,11 +56,33 @@ export default function AgentsTab() {
     } finally { setDeleting(null); }
   };
 
+  const handleMagnitudeSync = async () => {
+    setSyncing(true); setErr(""); setOk("");
+    try {
+      const r = await api.post("/api/admin/openclaw/console/models/magnitude-sync");
+      const n = (r.data.models || []).length;
+      setOk(`Magnitude 모델 ${n}개 등록됨 (${r.data.schema})`);
+      await load(true);
+    } catch (e) {
+      setErr(e?.response?.data?.detail || e.message || "Magnitude sync failed");
+    } finally { setSyncing(false); }
+  };
+
+  const unsyncedMagnitude = models.filter((m) => m.provider === "magnitude" && m.registered === false).length;
+
   return (
     <div>
       <div className={styles.toolbar}>
         <button className={styles.btn} onClick={() => load(true)} disabled={loading}>
           {loading ? "불러오는 중…" : "새로고침"}
+        </button>
+        <button
+          className={styles.btn}
+          onClick={handleMagnitudeSync}
+          disabled={syncing}
+          title="twinverse-ai Magnitude(10100)의 모델 목록을 OpenClaw models.providers.magnitude 로 등록"
+        >
+          {syncing ? "동기화 중…" : `Magnitude 모델 동기화${unsyncedMagnitude ? ` (${unsyncedMagnitude})` : ""}`}
         </button>
         <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => setCreating(true)}>
           + 에이전트 생성
@@ -138,6 +163,10 @@ const EXTRA_PRESET_MODELS = [
   { id: "claude-cli/claude-haiku-5-5",  label: "Claude Haiku 5.5 (CLI·구독)" },
 ];
 
+function firstUsableModelId(models) {
+  return (models || []).find((m) => m.registered !== false)?.id;
+}
+
 function ModelSelect({ models, value, onChange }) {
   const serverIds = new Set(models.map((m) => m.id));
   const presets = EXTRA_PRESET_MODELS.filter((p) => !serverIds.has(p.id));
@@ -161,9 +190,12 @@ function ModelSelect({ models, value, onChange }) {
         const badge = m.supportsTools ? "" : " ⚠no-tools";
         const size = m.parameterSize ? ` · ${m.parameterSize}` : "";
         const quant = m.quantization ? ` · ${m.quantization}` : "";
+        const ctx = m.contextWindow ? ` · ${Math.round(m.contextWindow / 1024)}K` : "";
+        // Not in models.providers yet: the gateway would reject it until synced.
+        const unsynced = m.registered === false;
         return (
-          <option key={m.id} value={m.id}>
-            {m.id}{badge}{size}{quant}
+          <option key={m.id} value={m.id} disabled={unsynced}>
+            {m.id}{badge}{size}{quant}{ctx}{unsynced ? " (동기화 필요)" : ""}
           </option>
         );
       })}
@@ -185,7 +217,7 @@ function ModelSelect({ models, value, onChange }) {
 function AgentCreateModal({ models, onClose, onSaved, onError }) {
   const [id, setId] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [model, setModel] = useState((models && models[0]?.id) || DEFAULT_MODEL_ID);
+  const [model, setModel] = useState(firstUsableModelId(models) || DEFAULT_MODEL_ID);
   const [systemPrompt, setSystemPrompt] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -238,7 +270,7 @@ function AgentCreateModal({ models, onClose, onSaved, onError }) {
 
 function AgentEditModal({ agent, models, onClose, onSaved, onError }) {
   const [displayName, setDisplayName] = useState(agent.displayName || "");
-  const [model, setModel] = useState(agent.model || (models && models[0]?.id) || DEFAULT_MODEL_ID);
+  const [model, setModel] = useState(agent.model || firstUsableModelId(models) || DEFAULT_MODEL_ID);
   const [theme, setTheme] = useState(agent.theme || "");
   const [emoji, setEmoji] = useState(agent.emoji || "");
   const [systemPrompt, setSystemPrompt] = useState("");

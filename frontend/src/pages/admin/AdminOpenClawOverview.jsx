@@ -169,7 +169,7 @@ export default function AdminOpenClawOverview() {
               </dd>
               <dt>폴백</dt>
               <dd>
-                <code>ollama/qwen2.5:7b</code> · <code>gemma3:12b</code>
+                <code>magnitude/qwen4-35b-a3b</code> (로컬 1순위) · <code>ollama/qwen2.5:7b</code> · <code>gemma3:12b</code>
               </dd>
               <dt>인증</dt>
               <dd>pairing + Ed25519 device key</dd>
@@ -265,13 +265,13 @@ export default function AdminOpenClawOverview() {
               <dt>Disk</dt>
               <dd>913 GB NVMe (~817 GB free)</dd>
               <dt>Stack</dt>
-              <dd>Docker 29.4 + nvidia-container-toolkit · Ollama 0.20.5 · Python 3.12.3</dd>
+              <dd>Docker 29.4 + nvidia-container-toolkit · Magnitude (10100) · Ollama 0.20.5 · Unsloth (학습) · Python 3.12.3</dd>
               <dt>SSH</dt>
               <dd>
                 <code>ssh twinverse-ai</code> (사용자 stevenlim, NOPASSWD sudo)
               </dd>
               <dt>역할</dt>
-              <dd>OpenClaw LAN · Ollama · ai-image-service</dd>
+              <dd>OpenClaw LAN · Magnitude · Ollama · ai-image-service</dd>
             </dl>
           </article>
 
@@ -425,7 +425,7 @@ export default function AdminOpenClawOverview() {
          ┌──────────────────────────────────────────────────┐
          │      CLI Agents (게이트웨이가 spawn 하는 백엔드)    │
          │  ChatGPT/Codex OAuth · Claude Code · Gemini       │
-         │  Ollama (qwen2.5/gemma3) · 기타 어댑터              │
+         │  Magnitude · Ollama (qwen2.5/gemma3) · 기타 어댑터  │
          └──────────────────────────────────────────────────┘`}
           </pre>
         </div>
@@ -520,7 +520,7 @@ export default function AdminOpenClawOverview() {
               디바이스 키 보관: <code>~/.deskrpg/openclaw-devices/{`{sha256(identityKey)}`}.json</code> · 페어링 미완료 시 errorCode <code>PAIRING_REQUIRED</code> (HTTP 409).
             </li>
             <li>
-              지원 모델: <code>openai-codex/gpt-6-astra</code>, <code>openai-codex/gpt-6.1-sol</code>, <code>claude-cli/claude-fable-5-2</code>, <code>ollama/qwen2.5:7b</code>.
+              지원 모델: <code>openai-codex/gpt-6-astra</code>, <code>openai-codex/gpt-6.1-sol</code>, <code>claude-cli/claude-fable-5-2</code>, <code>magnitude/&lt;모델&gt;</code> (에이전트 탭 "Magnitude 모델 동기화" 후), <code>ollama/qwen2.5:7b</code>.
             </li>
           </ul>
         </div>
@@ -575,9 +575,18 @@ export default function AdminOpenClawOverview() {
               </tr>
               <tr>
                 <td>
+                  <code>MAGNITUDE_URL</code>
+                </td>
+                <td>로컬 LLM 1순위 (Magnitude, OpenAI 호환 · 키 필수)</td>
+                <td>
+                  <code>http://192.168.219.117:10100</code>
+                </td>
+              </tr>
+              <tr>
+                <td>
                   <code>OLLAMA_URL</code>
                 </td>
-                <td>Ollama 직결 LLM</td>
+                <td>로컬 LLM 폴백 (Ollama)</td>
                 <td>
                   <code>http://192.168.219.117:11434</code>
                 </td>
@@ -593,11 +602,11 @@ export default function AdminOpenClawOverview() {
               </tr>
               <tr>
                 <td>
-                  <code>NPC_OLLAMA_MODEL</code>
+                  <code>NPC_MAGNITUDE_MODEL</code> / <code>NPC_OLLAMA_MODEL</code>
                 </td>
-                <td>Office NPC 직결 단순 대화 모델</td>
+                <td>Office NPC 직결 단순 대화 모델 (Magnitude → Ollama)</td>
                 <td>
-                  <code>gemma3:12b</code>
+                  <code>MAGNITUDE_MODEL</code> 기본값 / <code>gemma3:12b</code>
                 </td>
               </tr>
             </tbody>
@@ -636,7 +645,7 @@ export default function AdminOpenClawOverview() {
                 <td>TwinverseAI Office</td>
                 <td>LAN twinverse-ai ⭐</td>
                 <td>Hostinger (LAN 다운 시)</td>
-                <td>✅ 운영 (Codex OAuth + Ollama 폴백)</td>
+                <td>✅ 운영 (Codex OAuth + Magnitude/Ollama 폴백)</td>
               </tr>
               <tr>
                 <td>NPC 동료 (업무 위임, 2D, 채널별 n명)</td>
@@ -648,9 +657,9 @@ export default function AdminOpenClawOverview() {
               <tr>
                 <td>단순 NPC 대화 (말풍선 200자 이하)</td>
                 <td>TwinverseAI Office</td>
-                <td>Ollama gemma3:12b 직결</td>
-                <td>—</td>
-                <td>✅ OpenClaw 우회 (LAN Ollama)</td>
+                <td>Magnitude qwen4-35b-a3b 직결</td>
+                <td>Ollama gemma3:12b → Anthropic</td>
+                <td>✅ OpenClaw 우회 (LAN Magnitude/Ollama)</td>
               </tr>
               <tr>
                 <td>외부 자동화 워커</td>
@@ -662,7 +671,7 @@ export default function AdminOpenClawOverview() {
               <tr>
                 <td>비용 차단 / 오프라인 폴백</td>
                 <td>공용</td>
-                <td>LAN Ollama</td>
+                <td>LAN Magnitude → Ollama</td>
                 <td>—</td>
                 <td>✅ 운영</td>
               </tr>
