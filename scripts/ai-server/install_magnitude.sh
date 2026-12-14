@@ -92,6 +92,9 @@ case "$PULL_TIMEOUT" in ''|*[!0-9]*) die "--pull-timeout 은 초 단위 숫자�
 
 # ── 1. 서버 확인 ──────────────────────────────────────────────────────────────
 
+# 백그라운드 실행(터미널 없음)에서는 sudo 가 비밀번호를 물을 수 없다.
+sudo_ok() { sudo -n true 2>/dev/null || [ -t 0 ]; }
+
 [ "$(id -u)" -ne 0 ] || die "root 로 실행하지 마세요. 평소 계정으로 실행하면 필요한 곳에서만 sudo 를 묻습니다."
 
 if ! ip -4 -o addr show 2>/dev/null | grep -q " ${SERVER_IP}/"; then
@@ -215,8 +218,13 @@ WantedBy=default.target
 EOF
 
 if [ "$(loginctl show-user "$USER" --property=Linger --value 2>/dev/null)" != "yes" ]; then
-  log "부팅 시 자동 시작을 위해 linger 를 켭니다 (sudo 비밀번호를 물을 수 있습니다)."
-  sudo loginctl enable-linger "$USER"
+  if sudo_ok; then
+    log "부팅 시 자동 시작을 위해 linger 를 켭니다 (sudo 비밀번호를 물을 수 있습니다)."
+    sudo loginctl enable-linger "$USER"
+  else
+    warn "sudo 비밀번호가 필요한데 터미널이 없어 linger 를 켜지 못했습니다."
+    warn "재부팅 후 자동 시작하려면 터미널에서 직접 실행: sudo loginctl enable-linger $USER"
+  fi
 fi
 systemctl --user daemon-reload
 systemctl --user enable magnitude.service >/dev/null
@@ -320,7 +328,12 @@ fi
 # ── 7. 방화벽 ───────────────────────────────────────────────────────────────
 
 if [ "$SKIP_FIREWALL" -eq 0 ] && command -v ufw >/dev/null 2>&1; then
-  if sudo ufw status 2>/dev/null | grep -q "Status: active"; then
+  if ! sudo_ok; then
+    # 여기서 sudo 가 실패하면 "ufw 꺼짐" 으로 잘못 보이므로 따로 알린다.
+    warn "sudo 비밀번호가 필요한데 터미널이 없어 방화벽 단계를 건너뜁니다. ufw 를 쓰고 있다면 직접 실행:"
+    warn "  sudo ufw allow from $LAN_CIDR to any port $PORT proto tcp"
+    warn "  sudo ufw allow from $DOCKER_CIDR to any port $PORT proto tcp"
+  elif sudo ufw status 2>/dev/null | grep -q "Status: active"; then
     sudo ufw allow from "$LAN_CIDR" to any port "$PORT" proto tcp comment "Magnitude LAN" >/dev/null
     sudo ufw allow from "$DOCKER_CIDR" to any port "$PORT" proto tcp comment "Magnitude Docker (OpenClaw)" >/dev/null
     log "ufw: $LAN_CIDR, $DOCKER_CIDR 에서만 $PORT 포트를 허용했습니다."
