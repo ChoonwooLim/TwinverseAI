@@ -13,7 +13,7 @@ from .interfaces import Transcriber, Translator
 from .runtime import Runtime
 from .session import handle_stream
 from .transcriber import FasterWhisperTranscriber
-from .translator import OllamaTranslator
+from .translator import build_translator
 
 
 def create_app(
@@ -26,7 +26,7 @@ def create_app(
     runtime = Runtime(
         configured,
         transcriber or FasterWhisperTranscriber(configured),
-        translator or OllamaTranslator(configured),
+        translator or build_translator(configured),
     )
 
     @asynccontextmanager

@@ -1,6 +1,8 @@
 [Unit]
-Description=Twinverse live interpretation (Whisper + Ollama)
+Description=Twinverse live interpretation (Whisper + Magnitude/Ollama)
 Wants=network-online.target
+# Magnitude runs as a user unit (linger) and cannot be ordered here; the
+# auto translator picks it up on the request path once it is ready.
 After=network-online.target ollama.service
 ConditionPathExists=/etc/live-interpretation.env
 

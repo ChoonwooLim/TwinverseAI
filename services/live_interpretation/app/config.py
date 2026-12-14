@@ -52,6 +52,9 @@ def _validate_http_url(name: str, value: str) -> str:
     return value.rstrip("/")
 
 
+TRANSLATION_BACKENDS = frozenset({"auto", "magnitude", "ollama"})
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     """Runtime limits are deliberately bounded even when supplied by environment."""
@@ -64,6 +67,12 @@ class Settings:
     whisper_cpu_compute_type: str = "int8"
     ollama_url: str = "http://192.168.219.117:11434"
     ollama_model: str = "qwen2.5:7b"
+    # auto = Magnitude first, Ollama behind it; magnitude / ollama = that engine only.
+    translation_backend: str = "auto"
+    # The service runs on twinverse-ai itself: loopback callers need no API key.
+    magnitude_url: str = "http://127.0.0.1:10100"
+    magnitude_model: str = "qwen4-35b-a3b"
+    magnitude_api_key: str = field(default="", repr=False)
     max_sessions: int = 8
     inference_concurrency: int = 1
     session_start_timeout_seconds: float = 5.0
@@ -98,6 +107,14 @@ class Settings:
                 "OLLAMA_URL", os.getenv("OLLAMA_URL", "http://192.168.219.117:11434")
             ),
             ollama_model=os.getenv("OLLAMA_MODEL", "qwen2.5:7b"),
+            translation_backend=os.getenv("INTERPRETATION_TRANSLATION_BACKEND", "auto")
+            .strip()
+            .casefold(),
+            magnitude_url=_validate_http_url(
+                "MAGNITUDE_URL", os.getenv("MAGNITUDE_URL", "http://127.0.0.1:10100")
+            ),
+            magnitude_model=os.getenv("MAGNITUDE_MODEL", "qwen4-35b-a3b"),
+            magnitude_api_key=os.getenv("MAGNITUDE_API_KEY", ""),
             max_sessions=_env_int("INTERPRETATION_MAX_SESSIONS", 8, 1, 64),
             inference_concurrency=_env_int(
                 "INTERPRETATION_INFERENCE_CONCURRENCY", 1, 1, 4
@@ -161,6 +178,14 @@ class Settings:
         ):
             raise ValueError("model names must not be empty")
         _validate_http_url("OLLAMA_URL", self.ollama_url)
+        if self.translation_backend not in TRANSLATION_BACKENDS:
+            raise ValueError(
+                "INTERPRETATION_TRANSLATION_BACKEND must be auto, magnitude, or ollama"
+            )
+        if self.translation_backend != "ollama":
+            _validate_http_url("MAGNITUDE_URL", self.magnitude_url)
+            if not self.magnitude_model:
+                raise ValueError("model names must not be empty")
         if 1_000 % self.vad_frame_ms:
             raise ValueError("INTERPRETATION_VAD_FRAME_MS must divide 1000 evenly")
         if self.vad_start_ms < self.vad_frame_ms:
