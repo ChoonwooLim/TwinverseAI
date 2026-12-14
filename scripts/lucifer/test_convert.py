@@ -293,5 +293,111 @@ class TestYoutubeLinks(unittest.TestCase):
             )
 
 
+class _FakeVisionServer:
+    """Magnitude/Ollama 를 흉내 내는 로컬 HTTP 서버 (표준 라이브러리만)."""
+
+    def __init__(self, models, reply="화면에 버튼이 있다.", fail_chat=False):
+        import http.server
+        import json as _json
+        import threading
+
+        outer = self
+        self.requests = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def _send(self, code, payload):
+                body = _json.dumps(payload).encode("utf-8")
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                if self.path == "/inference/v1/models":
+                    self._send(200, {"object": "list", "data": models})
+                else:
+                    self._send(404, {})
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", 0))
+                body = _json.loads(self.rfile.read(length))
+                outer.requests.append((self.path, body))
+                if self.path == "/inference/v1/chat/completions":
+                    if fail_chat:
+                        self._send(500, {"error": {"message": "boom"}})
+                    else:
+                        self._send(200, {"choices": [{"message": {"content": "<think>x</think>" + reply}}]})
+                elif self.path == "/api/generate":
+                    self._send(200, {"response": "올라마 설명"})
+                else:
+                    self._send(404, {})
+
+        self.httpd = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}"
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+VISION_MODEL = {
+    "id": "qwen4-35b-a3b:gguf:iq3",
+    "architecture": {"input_modalities": ["text", "image"]},
+    "reasoning": {"supported_efforts": ["none", "low", "high"]},
+}
+TEXT_ONLY_MODEL = {"id": "qwen4-35b-a3b:gguf:q2", "architecture": {"input_modalities": ["text"]}}
+
+
+class TestDescribeImageBackends(unittest.TestCase):
+    def setUp(self):
+        self._saved = (converters.MAGNITUDE_URL, converters.OLLAMA_URL, list(converters.VISION_BACKENDS))
+        converters._magnitude_model_cache.clear()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.image = Path(self.tmp.name) / "frame_001.jpg"
+        self.image.write_bytes(b"\xff\xd8fakejpeg")
+
+    def tearDown(self):
+        converters.MAGNITUDE_URL, converters.OLLAMA_URL, backends = self._saved
+        converters.VISION_BACKENDS[:] = backends
+        converters._magnitude_model_cache.clear()
+        self.tmp.cleanup()
+
+    def _use(self, server):
+        converters.MAGNITUDE_URL = server.url
+        converters.OLLAMA_URL = server.url
+        self.addCleanup(server.close)
+
+    def test_magnitude_picks_vision_variant_and_sends_data_uri(self):
+        server = _FakeVisionServer([TEXT_ONLY_MODEL, VISION_MODEL])
+        self._use(server)
+        self.assertEqual(converters._describe_image(self.image), "화면에 버튼이 있다.")
+        path, body = server.requests[0]
+        self.assertEqual(path, "/inference/v1/chat/completions")
+        self.assertEqual(body["model"], "qwen4-35b-a3b:gguf:iq3")
+        self.assertEqual(body["reasoning_effort"], "none")
+        image_part = body["messages"][0]["content"][1]
+        self.assertTrue(image_part["image_url"]["url"].startswith("data:image/jpeg;base64,"))
+
+    def test_falls_back_to_ollama_when_magnitude_fails(self):
+        server = _FakeVisionServer([VISION_MODEL], fail_chat=True)
+        self._use(server)
+        self.assertEqual(converters._describe_image(self.image), "올라마 설명")
+        self.assertEqual([p for p, _ in server.requests], ["/inference/v1/chat/completions", "/api/generate"])
+
+    def test_no_vision_model_falls_back_and_errors_name_every_backend(self):
+        server = _FakeVisionServer([TEXT_ONLY_MODEL])
+        self._use(server)
+        converters.VISION_BACKENDS[:] = ["magnitude"]
+        with self.assertRaises(RuntimeError) as ctx:
+            converters._describe_image(self.image)
+        self.assertIn("magnitude", str(ctx.exception))
+        self.assertIn("pull", str(ctx.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

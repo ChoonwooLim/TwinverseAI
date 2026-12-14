@@ -10,11 +10,13 @@
 """
 import base64
 import json
+import mimetypes
 import os
 import re
 import shutil
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Callable
@@ -28,10 +30,22 @@ VIDEO_SUFFIXES = {".mp4", ".mov", ".mkv", ".avi", ".webm"}
 
 MAX_FRAMES = 20
 SCENE_THRESHOLD = 0.3
+# 비전 백엔드: twinverse-ai 로컬 Magnitude(루프백이라 키 불필요) → Ollama 순.
+VISION_BACKENDS = [
+    b.strip() for b in os.environ.get("LUCIFER_VISION_BACKENDS", "magnitude,ollama").split(",") if b.strip()
+]
+MAGNITUDE_URL = os.environ.get("LUCIFER_MAGNITUDE_URL", "http://127.0.0.1:10100").rstrip("/")
+# 카탈로그 ID("qwen4-35b-a3b") 또는 전체 ID("qwen4-35b-a3b:gguf:iq3"). 비전 입력 지원 모델이어야 한다.
+MAGNITUDE_VISION_MODEL = os.environ.get("LUCIFER_MAGNITUDE_MODEL", "qwen4-35b-a3b")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 VISION_MODEL = os.environ.get("LUCIFER_VISION_MODEL", "qwen2.5vl:7b")
 FFMPEG_TIMEOUT_SEC = 600
 OLLAMA_TIMEOUT_SEC = 60
+MAGNITUDE_TIMEOUT_SEC = 90
+VISION_PROMPT = "이 이미지를 한국어로 2~3문장으로 설명해줘. 화면에 보이는 텍스트가 있으면 그대로 옮겨줘."
+_THINK_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL)
+# 한 번 고른 Magnitude 모델(dict)을 프로세스 동안 재사용한다. 영상 한 편에 프레임 20장.
+_magnitude_model_cache: dict = {}
 # 영상 한 편이 워처 전체를 붙잡지 못하게 하는 총 예산.
 # 프레임 설명이 이 시간을 넘기면 남은 프레임은 설명 없이 기록만 남긴다.
 VIDEO_DESCRIBE_BUDGET_SEC = 600
@@ -76,21 +90,103 @@ def convert_document(src: Path, dst: Path) -> Path:
     return dst
 
 
-def _describe_image(path: Path) -> str:
-    """로컬 Ollama 비전 모델로 이미지 한 장을 설명한다."""
-    payload = json.dumps({
-        "model": VISION_MODEL,
-        "prompt": "이 이미지를 한국어로 2~3문장으로 설명해줘. 화면에 보이는 텍스트가 있으면 그대로 옮겨줘.",
-        "images": [base64.b64encode(path.read_bytes()).decode("ascii")],
-        "stream": False,
-    }).encode("utf-8")
+def _post_json(url: str, body: dict, timeout: float) -> dict:
     req = urllib.request.Request(
-        f"{OLLAMA_URL}/api/generate",
-        data=payload,
+        url,
+        data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC) as resp:
-        return json.loads(resp.read()).get("response", "").strip()
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read())
+
+
+def _magnitude_vision_model() -> dict:
+    """설정한 모델 ID(정확히 또는 '<카탈로그>:' 접두어)에 맞고 이미지 입력을 받는 모델."""
+    if "model" in _magnitude_model_cache:
+        return _magnitude_model_cache["model"]
+    with urllib.request.urlopen(f"{MAGNITUDE_URL}/inference/v1/models", timeout=10) as resp:
+        models = [m for m in json.loads(resp.read()).get("data", []) if isinstance(m, dict) and m.get("id")]
+
+    def vision(m: dict) -> bool:
+        return "image" in ((m.get("architecture") or {}).get("input_modalities") or [])
+
+    wanted = MAGNITUDE_VISION_MODEL
+    for m in models:
+        if (m["id"] == wanted or m["id"].startswith(wanted + ":")) and vision(m):
+            _magnitude_model_cache["model"] = m
+            return m
+    raise RuntimeError(f"Magnitude 에 비전 모델 {wanted!r} 없음 (magnitude models pull {wanted})")
+
+
+def _lightest_reasoning_effort(model: dict):
+    efforts = ((model.get("reasoning") or {}).get("supported_efforts")) or []
+    for effort in ("none", "minimal", "low", "medium", "high"):
+        if effort in efforts:
+            return effort
+    return None
+
+
+def _describe_image_magnitude(path: Path) -> str:
+    model = _magnitude_vision_model()
+    mime = mimetypes.guess_type(path.name)[0] or "image/jpeg"
+    data_uri = f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+    body = {
+        "model": model["id"],
+        "messages": [{
+            "role": "user",
+            "content": [
+                {"type": "text", "text": VISION_PROMPT},
+                {"type": "image_url", "image_url": {"url": data_uri}},
+            ],
+        }],
+        "max_tokens": 400,
+        "temperature": 0.2,
+        "stream": False,
+    }
+    effort = _lightest_reasoning_effort(model)
+    if effort:
+        body["reasoning_effort"] = effort
+    try:
+        data = _post_json(f"{MAGNITUDE_URL}/inference/v1/chat/completions", body, MAGNITUDE_TIMEOUT_SEC)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            _magnitude_model_cache.clear()  # 모델이 내려갔거나 바뀜: 다음 호출에서 다시 고른다
+        raise
+    content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    if isinstance(content, list):  # 일부 서버는 content 파트 배열로 돌려준다
+        content = "".join(p.get("text", "") for p in content if isinstance(p, dict))
+    text = _THINK_RE.sub("", content).strip()
+    if not text or text.startswith("<think>"):
+        raise RuntimeError("Magnitude 응답이 비었음")
+    return text
+
+
+def _describe_image_ollama(path: Path) -> str:
+    data = _post_json(f"{OLLAMA_URL}/api/generate", {
+        "model": VISION_MODEL,
+        "prompt": VISION_PROMPT,
+        "images": [base64.b64encode(path.read_bytes()).decode("ascii")],
+        "stream": False,
+    }, OLLAMA_TIMEOUT_SEC)
+    return data.get("response", "").strip()
+
+
+_VISION_IMPLS = {"magnitude": _describe_image_magnitude, "ollama": _describe_image_ollama}
+
+
+def _describe_image(path: Path) -> str:
+    """로컬 비전 모델로 이미지 한 장을 설명한다 (Magnitude → Ollama 순으로 시도)."""
+    failures = []
+    for backend in VISION_BACKENDS:
+        impl = _VISION_IMPLS.get(backend)
+        if impl is None:
+            failures.append(f"{backend}: 알 수 없는 백엔드")
+            continue
+        try:
+            return impl(path)
+        except Exception as exc:  # 다음 백엔드로 넘어간다. 이미지 내용은 로그에 남기지 않는다.
+            failures.append(f"{backend}: {type(exc).__name__}: {str(exc)[:120]}")
+    raise RuntimeError("이미지 설명 실패 — " + " | ".join(failures or ["백엔드 없음"]))
 
 
 def convert_video(src: Path, dst: Path) -> Path:
