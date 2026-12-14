@@ -128,6 +128,29 @@ env:
     value: "openclaw"
     sync: true
 
+  # ── 로컬 LLM (twinverse-ai: Magnitude 10100 → Ollama 11434) ──
+  # NPC 말풍선 · 뉴스 크롤러 1차 분석이 사용. 연결 실패 시 3초 안에 다음 엔진으로 넘어간다.
+  # Orbitron 컨테이너는 LAN 직접 접근이 안 되므로, 여기서 쓰려면 MAGNITUDE_URL 을
+  # Cloudflare 터널 공개 주소로 바꾸고 MAGNITUDE_API_KEY 를 반드시 넣을 것.
+  - key: LOCAL_LLM_BACKENDS
+    description: "로컬 엔진 시도 순서 (쉼표 구분: magnitude, ollama)"
+    value: "magnitude,ollama"
+    sync: true
+
+  - key: MAGNITUDE_URL
+    description: "Magnitude 서버 주소 (경로 없이). 기본 LAN http://192.168.219.117:10100"
+    example: "http://192.168.219.117:10100"
+    sync: false
+
+  - key: MAGNITUDE_API_KEY
+    description: "Magnitude API 키 (twinverse-ai ~/.magnitude/twinverse.env 값). OpenClaw 프로바이더 동기화에도 사용. 프론트 노출 금지"
+    sync: false
+
+  - key: MAGNITUDE_MODEL
+    description: "기본 Magnitude 모델 (카탈로그 ID 또는 전체 변형 ID)"
+    value: "qwen4-35b-a3b"
+    sync: true
+
   # ── 이메일 보고서 수집 ──
   - key: EMAIL_REPORT_INGEST_TOKEN
     description: "이메일 보고서 수집 전용 bearer 토큰 (최소 16자 랜덤 문자열)"

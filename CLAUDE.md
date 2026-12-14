@@ -6,7 +6,9 @@
 
 - 오픈소스 AI(Ollama/Flux/Whisper 등)와 유료 API 키(OpenAI·Anthropic·Replicate·R2 등)는
   Steven의 모든 프로젝트(TwinverseAI · SodamFN · 이후 추가)가 **공동 사용**한다.
-- AI 컴퓨트 전용 서버: **`twinverse-ai` (192.168.219.117)** — Threadripper 3970X + RTX 3090 24GB + Ollama.
+- AI 컴퓨트 전용 서버: **`twinverse-ai` (192.168.219.117)** — Threadripper 3970X + RTX 3090 24GB
+  + **Magnitude (10100, 로컬 LLM 1순위)** + Ollama (11434, 폴백) + Unsloth (학습).
+  로컬 LLM 호출은 반드시 `backend/services/local_llm.py` 경유 — 설치/운영: `docs/local-llm-magnitude.md`.
 - AI 관련 `.env` / `Orbitron.yaml` / docs 변경 시 반드시 **레지스트리 먼저 업데이트 → 그다음 코드 반영**.
 - 변수명은 레지스트리 섹션 5 네이밍 컨벤션을 그대로 사용 (`AI_GPU_SERVER_URL`, `OLLAMA_URL`, `{PROVIDER}_API_KEY` 등).
 - 포트 할당은 레지스트리 섹션 2 포트 예약표를 먼저 확인. 충돌 방지.

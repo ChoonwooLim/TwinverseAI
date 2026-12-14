@@ -1958,3 +1958,34 @@ Ollama `inference compute library=CUDA`, qwen2.5:0.5b 576 tok/s·100% VRAM, wan-
 - Orbitron: 12-04 자동 업데이트로 NVIDIA 라이브러리(580.196.07)와 로드된 커널 모듈(580.178.04)이 어긋나 `nvidia-smi` 가 실패한다. 재부팅 전까지 GPU 를 쓸 수 없다. 디스크는 85%(69GB 남음)이고 Docker 이미지·빌드 캐시에서 약 237GB 를 회수할 수 있다. 둘 다 조치하지 않고 기록만 했다(`docs/orbitron-server.md`).
 
 ---
+
+## 2026-12-14 (로컬 LLM 엔진 Magnitude 도입 + Unsloth 학습 환경)
+
+### 작업 요약
+
+| 카테고리 | 작업 내용 | 상태 |
+|----------|----------|------|
+| infra | twinverse-ai 전용 설치 스크립트 `install_magnitude.sh` / `install_unsloth.sh` | 완료 (서버 실행 대기) |
+| feat | 공통 로컬 LLM 클라이언트 `backend/services/local_llm.py` (Magnitude → Ollama) | 완료 |
+| refactor | NPC 말풍선 · 뉴스 크롤러 1차 분석을 공통 클라이언트로 이전 | 완료 |
+| feat | 실시간 통역 `MagnitudeTranslator` + `auto` 요청 단위 전환 | 완료 |
+| feat | Lucifer 영상 프레임 설명 Magnitude 비전 경로 | 완료 |
+| feat | OpenClaw `magnitude/<모델>` 목록 + 어드민 "Magnitude 모델 동기화" + 로컬 LLM 상태 API | 완료 |
+| docs | `docs/local-llm-magnitude.md`, CLAUDE.md/AGENTS.md 서버 줄, 포트 표, Orbitron.yaml | 완료 |
+
+### 세부 내용
+
+- *선정*: 후보 8개 중 Magnitude(Apache-2.0, RTX 3090 Ampere 지원, OpenAI/Anthropic 호환 API, 모델 카탈로그·자동 업데이트·OpenClaw 커넥터 내장)를 로컬 추론 엔진으로 채택. Unsloth 코어는 파인튜닝용으로 함께 설치. basalt(Blackwell 전용), heretic(보관됨·검열 해제), locally-uncensored(데스크톱 앱·AGPL), colibri(CPU 스트리밍), Strata(데스크톱 중심·VRAM 독점)는 제외.
+- *설치 방식*: 이 세션(클라우드)은 LAN 서버에 접근할 수 없어 서버에서 직접 돌리는 스크립트로 만들었다. 스크립트는 192.168.219.117 이 아닌 호스트·root 실행을 거부하고, 여러 번 실행해도 안전하다(키 유지, 설정 병합). 가짜 Magnitude 서버와 셸 대역으로 설치 흐름(설정 병합·권한 600·유닛 생성·모델 받기·스모크 호출·키 유지)을 검증했다.
+- *공통 클라이언트*: 모델 ID 접두어 해석(`qwen4-35b-a3b` → 설치된 `qwen4-35b-a3b:gguf:iq3`), `response_format` 지원 시 JSON 스키마 강제, 추론을 끌 수 있으면 `reasoning_effort=none`(아니면 가장 가벼운 단계, 거부되면 한 번 재시도), `<think>` 제거, 연결 3초 타임아웃 후 다음 엔진. 오류에는 프롬프트·본문·키를 넣지 않는다.
+- *통역 서비스*: 서버 위에서 루프백으로 Magnitude 를 키 없이 쓴다. 시작 시 구조화 출력 미지원 모델은 거부. `auto` 는 둘 중 하나만 살아 있어도 기동하고, 부팅 순서상 Magnitude 가 늦게 뜨면 요청 경로에서 1분에 한 번 다시 붙는다. 응답 검증·로그 정책은 Ollama 경로와 동일.
+- *OpenClaw*: Magnitude 자체 OpenClaw 커넥터와 같은 모양(`thinkingLevelMap`, `compat`)으로 `models.providers.magnitude` 를 쓰고, 구버전 게이트웨이 스키마가 거부하면 최소 필드로 다시 시도. 배치 파일은 `umask 077` 로 만들고 컨테이너 안 사본까지 지운다(기존에는 남아 있었음).
+- *테스트*: 백엔드 신규 26개(local_llm 12, 호출처 5, OpenClaw 9), 통역 신규 15개(총 64), Lucifer 신규 3개(총 22) 통과. 프론트엔드 eslint·vite build 통과.
+
+### 다음 세션 참고
+
+- 서버에서 `install_magnitude.sh` 실행 → `twinverse.env` 의 키를 Orbitron 시크릿과 GPU PC `.env` 에 넣고 → 통역 서비스 재시작 → 어드민에서 "Magnitude 모델 동기화". 순서는 `docs/local-llm-magnitude.md` 3절.
+- 공유 레지스트리(`C:\WORK\infra-docs\ai-shared-registry.md`)에 포트 10100 과 `MAGNITUDE_*` 변수를 반영하고 SodamFN 도 같은 이름으로 맞춰야 한다(이 세션에서는 접근 불가). 반영할 내용은 문서 6절.
+- NPC Anthropic 폴백의 기본 모델(`claude-3-5-sonnet-20241022`)이 오래됐다. 이번 범위 밖이라 그대로 두었다.
+
+---

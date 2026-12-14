@@ -39,6 +39,7 @@ twinverse-ai (192.168.219.117)
   +-- ps2.twinverse.org     -> :8080
   
   Existing Services:
+  +-- Magnitude (10100)
   +-- Ollama (11434)
   +-- AI Image Service (8100)
 ```
@@ -198,10 +199,13 @@ These services continue running on twinverse-ai alongside Pixel Streaming:
 
 | Service | Port | Purpose |
 |---------|------|---------|
-| Ollama | 11434 | Local LLM (qwen2.5, mistral, llava, gemma3) |
+| Magnitude | 10100 | Local LLM, primary (qwen4-35b-a3b; OpenAI/Anthropic-compatible, API key required) |
+| Ollama | 11434 | Local LLM, fallback (qwen2.5, mistral, llava, gemma3) |
 | AI Image Service | 8100 | Image generation API |
 
 No resource conflicts - Ollama unloads models when GPU memory is needed for UE5.
+Magnitude unloads after `modelIdleTimeoutMinutes` (60) and keeps a 6 GB VRAM reserve;
+run `magnitude models stop` before a UE5 session that needs the whole GPU.
 
 ---
 
