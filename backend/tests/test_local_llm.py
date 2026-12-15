@@ -112,6 +112,26 @@ def test_magnitude_resolves_catalog_prefix_and_disables_reasoning():
     assert not fake.bodies("/api/chat"), "Ollama must not be called when Magnitude answers"
 
 
+
+def test_magnitude_resolves_file_path_id_by_display_name():
+    # Magnitude 0.3.31 registers `magnitude models pull qwen4-35b-a3b` under the
+    # file path, so only the display name ties it back to the catalog id.
+    hf_id = "hf:ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf"
+    fake = Fake(models=[{**_model(hf_id), "name": "Qwen4 35B-A3B (IQ2)"}])
+    result = _chat(fake, magnitude_model="qwen4-35b-a3b")
+
+    assert result.engine == f"magnitude:{hf_id}"
+    (body,) = fake.bodies("/inference/v1/chat/completions")
+    assert body["model"] == hf_id
+
+
+def test_ollama_request_turns_thinking_off_when_reasoning_is_none():
+    fake = Fake(models=[])
+    _chat(fake, ollama_model="gemma3:12b", magnitude_model="missing-model")
+
+    (body,) = fake.bodies("/api/chat")
+    assert body["think"] is False
+
 def test_json_schema_uses_constrained_response_format():
     fake = Fake(completion='{"ok": true}')
     schema = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}

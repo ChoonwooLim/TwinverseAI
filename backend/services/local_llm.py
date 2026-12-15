@@ -255,6 +255,18 @@ def openclaw_provider_config(
     }
 
 
+def catalog_name(model: dict[str, Any]) -> str:
+    """Magnitude 표시 이름을 카탈로그 ID 형태로: "Qwen4 35B-A3B (IQ2)" → "qwen4-35b-a3b".
+
+    카탈로그 ID 로 내려받은 모델도 Magnitude 는 파일 경로(hf:<repo>/<file>.gguf)를
+    모델 ID 로 등록하므로, ID 접두어만으로는 찾지 못한다.
+    """
+    name = model.get("name")
+    if not isinstance(name, str):
+        return ""
+    return "-".join(re.sub(r"\([^)]*\)", " ", name).lower().split())
+
+
 def _reasoning_effort(model: dict[str, Any], wanted: Optional[str]) -> Optional[str]:
     reasoning = model.get("reasoning")
     if wanted is None or not isinstance(reasoning, dict):
@@ -334,6 +346,9 @@ class MagnitudeClient:
                     return model
             for model in models:
                 if model["id"].startswith(requested + ":"):
+                    return model
+            for model in models:
+                if catalog_name(model) == requested.lower():
                     return model
         available = ", ".join(m["id"] for m in (await self.list_models())[:5]) or "none"
         raise BackendError(f"model {requested or 'auto'!r} not available (have: {available})")

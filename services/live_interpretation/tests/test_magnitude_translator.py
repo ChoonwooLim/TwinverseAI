@@ -245,3 +245,17 @@ def test_translation_backend_setting_is_validated(
     assert configured.translation_backend == "magnitude"
     assert configured.magnitude_url == "http://127.0.0.1:10100"
     configured.validate()
+
+
+@pytest.mark.asyncio
+async def test_magnitude_resolves_file_path_id_by_display_name(settings: Settings) -> None:
+    # Magnitude 0.3.31 registers `magnitude models pull qwen4-35b-a3b` under the
+    # file path, so only the display name ties it back to the catalog id.
+    hf_id = "hf:ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf"
+    models = [{**MODELS[0], "id": hf_id, "name": "Qwen4 35B-A3B (IQ2)"}, MODELS[1]]
+    observed: list[dict[str, object]] = []
+    content = json.dumps({"translations": {"ja": "こんにちは", "en": "Hello"}})
+    await _translate(settings, _transport(content=content, observed=observed, models=models))
+
+    [body] = observed
+    assert body["model"] == hf_id

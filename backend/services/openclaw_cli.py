@@ -655,19 +655,23 @@ def config_set_batch(pairs: dict[str, Any], *, dry_run: bool = False) -> dict[st
         return {"ok": True, "applied": 0, "dryRun": dry_run}
     for k in pairs.keys():
         _require(CONFIG_KEY_RE, k, "config key")
-    payload = "\n".join(f"{k}={json.dumps(v, ensure_ascii=False)}" for k, v in pairs.items())
-    remote_tmp = f"/tmp/openclaw-batch-{uuid.uuid4().hex}.env"
+    # `config set --batch-file` reads a JSON array of {"path", "value"} operations
+    # (OpenClaw 2026.4+). The old KEY=value lines fail with "JSON5: invalid character".
+    payload = json.dumps(
+        [{"path": k, "value": v} for k, v in pairs.items()], ensure_ascii=False, indent=1,
+    )
+    remote_tmp = f"/tmp/openclaw-batch-{uuid.uuid4().hex}.json"
     # umask 077: values can be secrets (API keys) and /tmp is shared on the host.
     write_cmd = f"umask 077; cat > {shlex.quote(remote_tmp)} <<'__TVAI_EOF__'\n{payload}\n__TVAI_EOF__"
     rc, _, err = ssh_run(write_cmd, timeout=20)
     if rc != 0:
         raise HTTPException(status_code=502, detail=f"failed to stage batch file: {err.strip()[:300]}")
     try:
-        copy_cmd = f"docker cp {shlex.quote(remote_tmp)} {shlex.quote(CONTAINER)}:/tmp/openclaw-batch.env"
+        copy_cmd = f"docker cp {shlex.quote(remote_tmp)} {shlex.quote(CONTAINER)}:/tmp/openclaw-batch.json"
         rc, _, err = ssh_run(copy_cmd, timeout=20)
         if rc != 0:
             raise HTTPException(status_code=502, detail=f"docker cp failed: {err.strip()[:300]}")
-        apply_cmd = "config set --batch-file /tmp/openclaw-batch.env --strict-json"
+        apply_cmd = "config set --batch-file /tmp/openclaw-batch.json --strict-json"
         if dry_run:
             apply_cmd += " --dry-run"
         rc, out, err = openclaw_exec(apply_cmd, timeout=30)
@@ -680,7 +684,7 @@ def config_set_batch(pairs: dict[str, Any], *, dry_run: bool = False) -> dict[st
     finally:
         ssh_run(f"rm -f {shlex.quote(remote_tmp)}", timeout=10)
         ssh_run(
-            f"docker exec {shlex.quote(CONTAINER)} rm -f /tmp/openclaw-batch.env",
+            f"docker exec {shlex.quote(CONTAINER)} rm -f /tmp/openclaw-batch.json",
             timeout=10,
         )
 

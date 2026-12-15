@@ -110,11 +110,20 @@ def _magnitude_vision_model() -> dict:
     def vision(m: dict) -> bool:
         return "image" in ((m.get("architecture") or {}).get("input_modalities") or [])
 
+    def catalog_name(m: dict) -> str:
+        # 카탈로그 ID 로 받은 모델도 ID 는 hf:<repo>/<file>.gguf 다. 표시 이름으로도 맞춘다.
+        name = m.get("name") if isinstance(m.get("name"), str) else ""
+        return "-".join(re.sub(r"\([^)]*\)", " ", name).lower().split())
+
     wanted = MAGNITUDE_VISION_MODEL
-    for m in models:
-        if (m["id"] == wanted or m["id"].startswith(wanted + ":")) and vision(m):
-            _magnitude_model_cache["model"] = m
-            return m
+    for match in (
+        lambda m: m["id"] == wanted or m["id"].startswith(wanted + ":"),
+        lambda m: catalog_name(m) == wanted.lower(),
+    ):
+        for m in models:
+            if match(m) and vision(m):
+                _magnitude_model_cache["model"] = m
+                return m
     raise RuntimeError(f"Magnitude 에 비전 모델 {wanted!r} 없음 (magnitude models pull {wanted})")
 
 

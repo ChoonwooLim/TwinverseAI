@@ -186,6 +186,18 @@ _THINK_PREFIX_RE = re.compile(r"^\s*<think>.*?</think>\s*", re.DOTALL)
 _LIGHT_EFFORTS = ("none", "minimal", "low", "medium", "high")
 
 
+def _catalog_name(model: dict[str, Any]) -> str:
+    """Magnitude display name as a catalog id: "Qwen4 35B-A3B (IQ2)" -> "qwen4-35b-a3b".
+
+    Magnitude registers a model pulled by catalog id under its file path
+    (hf:<repo>/<file>.gguf), so the id prefix alone does not find it.
+    """
+    name = model.get("name")
+    if not isinstance(name, str):
+        return ""
+    return "-".join(re.sub(r"\([^)]*\)", " ", name).lower().split())
+
+
 class MagnitudeTranslator:
     """Magnitude's OpenAI-compatible API on twinverse-ai (loopback: no key needed).
 
@@ -225,6 +237,15 @@ class MagnitudeTranslator:
                     if isinstance(m, dict)
                     and isinstance(m.get("id"), str)
                     and (m["id"] == wanted or m["id"].startswith(wanted + ":"))
+                ),
+                None,
+            ) or next(
+                (
+                    m
+                    for m in data
+                    if isinstance(m, dict)
+                    and isinstance(m.get("id"), str)
+                    and _catalog_name(m) == wanted.lower()
                 ),
                 None,
             )

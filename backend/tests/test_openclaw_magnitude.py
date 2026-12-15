@@ -65,8 +65,9 @@ class FakeServer:
     def openclaw_exec(self, subcommand, timeout=20):
         assert subcommand.startswith("config set --batch-file")
         payload = self.staged.split("\n", 1)[1].rsplit("\n", 1)[0]
-        key, _, value = payload.partition("=")
-        value = json.loads(value)
+        # OpenClaw --batch-file takes a JSON array of {"path", "value"} operations.
+        [operation] = json.loads(payload)
+        key, value = operation["path"], operation["value"]
         if "--dry-run" in subcommand:
             self.dry_runs.append(value)
             if self.reject_extended and "compat" in value["models"][0]:
@@ -146,7 +147,7 @@ def test_sync_writes_extended_provider_with_key_from_server_file(server):
     assert small["cost"] == {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}
     # staged batch file is private and the in-container copy is removed
     assert fake.staged.startswith("umask 077; ")
-    assert any("rm -f /tmp/openclaw-batch.env" in c for c in fake.commands)
+    assert any("rm -f /tmp/openclaw-batch.json" in c for c in fake.commands)
 
 
 def test_sync_prefers_env_key_and_base_url(server, monkeypatch):
