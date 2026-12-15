@@ -256,22 +256,40 @@ fi
 # ── 6. 모델 ─────────────────────────────────────────────────────────────────
 
 # 로컬(127.0.0.1) 호출은 키가 필요 없다.
+# 카탈로그 ID(qwen4-35b-a3b)로 내려받아도 Magnitude 는 실제 파일 경로
+# (hf:<repo>/<file>.gguf) 를 모델 ID 로 등록한다. 그래서 서빙 중인 ID 만 보지 않고
+# `magnitude models list --json` 의 legacyAliases / explore.groupId 로도 맞춰 본다.
 resolve_model() {
-  python3 -I - "$LOCAL_URL" "$1" <<'PY'
-import json, sys, urllib.request
+  local catalog
+  catalog="$("$MAG_BIN" models list --json 2>/dev/null || true)"
+  MAG_CATALOG="$catalog" python3 -I - "$LOCAL_URL" "$1" <<'PY'
+import json, os, sys, urllib.request
 
 base, wanted = sys.argv[1], sys.argv[2]
 with urllib.request.urlopen(base + "/inference/v1/models", timeout=10) as resp:
     data = json.load(resp).get("data", [])
 ids = [m.get("id") for m in data if isinstance(m, dict) and isinstance(m.get("id"), str)]
-for model_id in ids:
-    if model_id == wanted:
-        print(model_id)
-        raise SystemExit(0)
-for model_id in ids:
-    if model_id.startswith(wanted + ":"):
-        print(model_id)
-        raise SystemExit(0)
+
+names = {model_id: [model_id] for model_id in ids}
+try:
+    catalog = json.loads(os.environ.get("MAG_CATALOG") or "{}")
+except ValueError:
+    catalog = {}
+for entry in catalog.get("models", []) if isinstance(catalog, dict) else []:
+    if not isinstance(entry, dict) or entry.get("modelId") not in names:
+        continue
+    aliases = entry.get("legacyAliases") or []
+    names[entry["modelId"]] += [a for a in aliases if isinstance(a, str)]
+    group = (entry.get("explore") or {}).get("groupId")
+    if isinstance(group, str):
+        names[entry["modelId"]].append(group)
+
+for exact in (True, False):
+    for model_id in ids:
+        for name in names[model_id]:
+            if name == wanted if exact else name.startswith(wanted + ":"):
+                print(model_id)
+                raise SystemExit(0)
 raise SystemExit(1)
 PY
 }
