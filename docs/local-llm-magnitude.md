@@ -61,8 +61,8 @@ bash ~/ai-server/install_unsloth.sh --studio   # + Studio UI (AGPL, 127.0.0.1:88
    `MAGNITUDE_API_KEY` 에 넣는다(값을 문서·채팅·레지스트리에 적지 말 것).
    Orbitron 컨테이너는 LAN 직접 접근이 안 되므로 거기서도 로컬 LLM 을 쓰려면 `MAGNITUDE_URL` 을
    Cloudflare 터널 공개 주소로 바꾼다. 키가 없으면 그 주소로는 아무것도 호출되지 않는다.
-2. **GPU PC 백엔드 `.env`** (ASCII 전용): `MAGNITUDE_URL=http://192.168.219.117:10100`,
-   `MAGNITUDE_API_KEY=...` 추가 후 `scripts/start_gpu_server.bat` 로 재기동.
+2. **GPU PC (= twinverse-ai)**: 이 서버의 PS2 서버(`twinverse-ps2` 컨테이너, :9000)는 LLM 을 쓰지 않으므로
+   `MAGNITUDE_*` 를 넣을 필요가 없다. LLM 을 쓰는 백엔드는 Orbitron 컨테이너 하나뿐이다.
 3. **실시간 통역**: `sudo systemctl restart live-interpretation` — 기본값(`auto`)이 루프백
    `127.0.0.1:10100` 을 키 없이 쓴다. Magnitude 가 늦게 떠도 1분 안에 자동으로 넘어간다.
 4. **OpenClaw**: 어드민 → OpenClaw 콘솔 → 에이전트 탭 → **"Magnitude 모델 동기화"**.
