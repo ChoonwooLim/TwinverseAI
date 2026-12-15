@@ -108,6 +108,15 @@ def test_npc_reports_answering_engine(monkeypatch, npc_module):
     assert kwargs["ollama_model"] == npc_module.OLLAMA_MODEL
 
 
+
+def test_npc_uses_only_ollama_by_default(monkeypatch, npc_module):
+    calls = []
+    monkeypatch.setattr(npc_module.local_llm, "chat", _fake_chat("안녕하세요.", calls=calls))
+    asyncio.run(npc_module.npc_chat.__wrapped__(request=None, body=_npc_body()))
+
+    (kwargs,) = calls
+    assert kwargs["config"].backends == ("ollama",)
+
 def test_npc_never_raises_when_everything_fails(monkeypatch, npc_module):
     failure = local_llm.LocalLLMError([("magnitude", "unreachable")])
     monkeypatch.setattr(npc_module.local_llm, "chat", _fake_chat(error=failure))

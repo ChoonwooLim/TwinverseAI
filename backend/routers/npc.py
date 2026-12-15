@@ -5,13 +5,16 @@ UE5 Listen Server 호스트(= GPU PC 컨테이너) 가 Player Server RPC 수신 
 HTTP POST 요청을 보내고, 응답을 Multicast RPC 로 말풍선/채팅에 표시한다.
 
 공유 AI 정책 (C:\\WORK\\infra-docs\\ai-shared-registry.md SSOT 준수):
-- 1차: twinverse-ai (192.168.219.117) Magnitude — 로컬, 무료, 기본 모델 Qwen4-35B-A3B
+- 기본: twinverse-ai (192.168.219.117) Ollama gemma3:12b (NPC_LLM_BACKENDS=ollama).
+  Magnitude Qwen4-35B-A3B(IQ2) 는 긴 한국어 대사에 다른 언어 단어가 섞여 NPC 에서는 끈다.
+  NPC_LLM_BACKENDS=magnitude,ollama 로 다시 켤 수 있다.
        (NPC_MAGNITUDE_MODEL 로 NPC 전용 모델 지정 가능, 없으면 MAGNITUDE_MODEL)
-- 2차: 같은 서버의 Ollama — Magnitude 가 꺼져 있거나 실패할 때 (NPC_OLLAMA_MODEL, 기본 gemma3:12b)
+- Ollama 모델: NPC_OLLAMA_MODEL (기본 gemma3:12b)
 - 3차(폴백): Anthropic Claude API (NPC_LLM_FALLBACK=anthropic 일 때만)
 엔진 순서/주소는 services/local_llm.py (LOCAL_LLM_BACKENDS, MAGNITUDE_URL, OLLAMA_URL).
 """
 
+import dataclasses
 import os
 import logging
 from typing import Optional
@@ -28,6 +31,11 @@ router = APIRouter()
 
 MAGNITUDE_MODEL = os.getenv("NPC_MAGNITUDE_MODEL", "")  # 비우면 MAGNITUDE_MODEL
 OLLAMA_MODEL = os.getenv("NPC_OLLAMA_MODEL", "gemma3:12b")
+# NPC 전용 엔진 순서 (LOCAL_LLM_BACKENDS 와 별개). 기본은 Ollama 만.
+NPC_BACKENDS = tuple(
+    b for b in (x.strip().lower() for x in os.getenv("NPC_LLM_BACKENDS", "ollama").split(","))
+    if b in local_llm.KNOWN_BACKENDS
+) or ("ollama",)
 # 말풍선 응답이라 오래 기다리지 않는다. 엔진 하나당 제한 시간.
 LOCAL_TIMEOUT = float(os.getenv("NPC_LLM_TIMEOUT", os.getenv("NPC_OLLAMA_TIMEOUT", "30.0")))
 
@@ -104,10 +112,12 @@ async def npc_chat(request: Request, body: NPCChatRequest):
 
 
 async def _call_local(system_prompt: str, messages: list[dict]) -> local_llm.ChatResult:
-    """twinverse-ai 로컬 엔진 (Magnitude → Ollama). 추론(thinking)은 꺼서 바로 답한다."""
+    """twinverse-ai 로컬 엔진 (기본 Ollama gemma3:12b). 추론(thinking)은 꺼서 바로 답한다."""
     full_messages = [{"role": "system", "content": system_prompt}] + messages
+    config = dataclasses.replace(local_llm.LocalLLMConfig.from_env(), backends=NPC_BACKENDS)
     return await local_llm.chat(
         full_messages,
+        config=config,
         magnitude_model=MAGNITUDE_MODEL or None,
         ollama_model=OLLAMA_MODEL,
         max_tokens=LLM_MAX_TOKENS,

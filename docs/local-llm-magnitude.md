@@ -9,7 +9,7 @@
 |------|------|------|
 | 로컬 추론 엔진 | Ollama 하나 (11434) | **Magnitude (10100) 1순위** → Ollama 폴백 |
 | 기본 로컬 모델 | qwen2.5:7b / gemma3:12b | **qwen4-35b-a3b** (MoE 35B, 활성 3B, 비전, Apache-2.0) |
-| NPC 말풍선 | Ollama gemma3:12b → Anthropic | Magnitude → Ollama gemma3:12b → Anthropic |
+| NPC 말풍선 | Ollama gemma3:12b → Anthropic | Ollama gemma3:12b → Anthropic (Magnitude 끔, `NPC_LLM_BACKENDS`) |
 | 뉴스 크롤러 1차 분석 | Ollama qwen2.5:7b → OpenClaw | Magnitude → Ollama qwen3.5:9b → OpenClaw |
 | 실시간 통역 번역 | Ollama qwen2.5:7b | Magnitude(루프백) → Ollama qwen3.5:9b, 요청 단위 자동 전환 |
 | Lucifer 영상 프레임 설명 | Ollama qwen2.5vl:7b | Magnitude 비전 모델 → Ollama qwen2.5vl:7b |
@@ -86,6 +86,7 @@ bash ~/ai-server/install_unsloth.sh --studio   # + Studio UI (AGPL, 127.0.0.1:88
 | `MAGNITUDE_OPENCLAW_BASE_URL` | `http://192.168.219.117:10100/inference/v1` | OpenClaw 컨테이너가 보는 주소 |
 | `NPC_MAGNITUDE_MODEL` / `NEWS_MAGNITUDE_MODEL` | `MAGNITUDE_MODEL` | 기능별 덮어쓰기 |
 | `NPC_LLM_TIMEOUT` / `NEWS_LLM_TIMEOUT` | 30 / 60 | 예전 `*_OLLAMA_TIMEOUT` 도 그대로 읽음 |
+| `NPC_LLM_BACKENDS` | `ollama` | NPC 전용 엔진 순서. IQ2 모델이 긴 한국어 대사에 다른 언어를 섞어 기본은 Ollama 만 |
 | `INTERPRETATION_TRANSLATION_BACKEND` | `auto` | 통역 서비스: `auto` / `magnitude` / `ollama` |
 | `LUCIFER_VISION_BACKENDS` / `LUCIFER_MAGNITUDE_MODEL` | `magnitude,ollama` / `qwen4-35b-a3b` | Lucifer |
 
