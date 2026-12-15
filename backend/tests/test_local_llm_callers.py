@@ -124,3 +124,28 @@ def test_npc_never_raises_when_everything_fails(monkeypatch, npc_module):
     response = asyncio.run(npc_module.npc_chat.__wrapped__(request=None, body=_npc_body()))
     assert response.provider == "none"
     assert "지니" in response.response
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("[지니]: 안녕하세요! 무엇을 도와드릴까요?", "안녕하세요! 무엇을 도와드릴까요?"),
+        ("  [지니] : 네, 손님.", "네, 손님."),
+        ("[지니]: [지니]: 겹친 태그", "겹친 태그"),
+        ("지니: 화장실은 복도 끝에 있어요.", "화장실은 복도 끝에 있어요."),
+        ("**지니**: 굵은 이름 태그", "굵은 이름 태그"),
+        ("[Secretary Genie]: Hello there!", "Hello there!"),
+        ("주의: 회의실은 3층입니다.", "주의: 회의실은 3층입니다."),
+        ("회의는 [3층] 대회의실에서 해요.", "회의는 [3층] 대회의실에서 해요."),
+        ("[지니]:", "[지니]:"),
+    ],
+)
+def test_npc_reply_drops_leading_speaker_tag(npc_module, raw, expected):
+    assert npc_module.clean_reply(raw, "지니") == expected
+
+
+def test_npc_endpoint_returns_reply_without_name_tag(monkeypatch, npc_module):
+    monkeypatch.setattr(npc_module.local_llm, "chat", _fake_chat("[지니]: 오전 10시 회의가 있어요."))
+    response = asyncio.run(npc_module.npc_chat.__wrapped__(request=None, body=_npc_body()))
+
+    assert response.response == "오전 10시 회의가 있어요."

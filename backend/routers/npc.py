@@ -16,6 +16,7 @@ HTTP POST 요청을 보내고, 응답을 Multicast RPC 로 말풍선/채팅에 �
 
 import dataclasses
 import os
+import re
 import logging
 from typing import Optional
 from fastapi import APIRouter, Request
@@ -64,7 +65,28 @@ class NPCChatResponse(BaseModel):
 DEFAULT_SYSTEM_PROMPT = """You are {npc_name}, a {npc_role} working in a virtual office.
 Stay in character. Be helpful, professional, and concise.
 Respond in the same language the user speaks.
-Keep responses under 200 characters for speech bubble display."""
+Keep responses under 200 characters for speech bubble display.
+Reply with your words only. Never start with your name or a "[Name]:" speaker tag."""
+
+
+# 사용자 메시지를 "[보낸이]: 내용" 형식으로 넘기다 보니 모델이 "[지니]: 안녕하세요" 처럼
+# 자기 이름 태그를 붙여 답한다 (gemma3:12b 는 대부분). 말풍선에는 이름이 이미 보이므로
+# 맨 앞의 화자 태그를 걷어 낸다. 대괄호 태그는 이름과 상관없이, 괄호 없는 "이름:" 은
+# NPC 자신의 이름일 때만 지운다 ("주의: ..." 같은 본문을 건드리지 않기 위해).
+_BRACKET_TAG_RE = re.compile(r"^\s*\[[^\]\n]{1,40}\]\s*[:：]\s*")
+
+
+def clean_reply(text: str, npc_name: str) -> str:
+    reply = (text or "").strip()
+    name_tag = re.compile(r"^\s*\**" + re.escape(npc_name.strip()) + r"\**\s*[:：]\s*") if npc_name.strip() else None
+    for _ in range(3):  # "[지니]: [지니]: ..." 처럼 겹친 경우까지
+        stripped = _BRACKET_TAG_RE.sub("", reply, count=1)
+        if name_tag is not None:
+            stripped = name_tag.sub("", stripped, count=1)
+        if stripped == reply:
+            break
+        reply = stripped.strip()
+    return reply or (text or "").strip()
 
 
 @router.post("/chat", response_model=NPCChatResponse)
@@ -93,14 +115,14 @@ async def npc_chat(request: Request, body: NPCChatRequest):
 
     try:
         result = await _call_local(system_prompt, messages)
-        return NPCChatResponse(response=result.text, npc_id=body.npc_id, provider=result.backend)
+        return NPCChatResponse(response=clean_reply(result.text, body.npc_name), npc_id=body.npc_id, provider=result.backend)
     except Exception as e:  # 말풍선은 어떤 경우에도 500 을 내지 않는다
         logger.warning(f"local LLM failed ({e}); fallback={FALLBACK}")
 
     if FALLBACK == "anthropic" and FALLBACK_API_KEY:
         try:
             text = await _call_anthropic(system_prompt, messages)
-            return NPCChatResponse(response=text, npc_id=body.npc_id, provider="anthropic")
+            return NPCChatResponse(response=clean_reply(text, body.npc_name), npc_id=body.npc_id, provider="anthropic")
         except Exception as e:
             logger.error(f"Anthropic fallback failed: {e}")
 
