@@ -76,6 +76,38 @@ Reply with your words only. Never start with your name or a "[Name]:" speaker ta
 _BRACKET_TAG_RE = re.compile(r"^\s*\[[^\]\n]{1,40}\]\s*[:：]\s*")
 
 
+def detect_language(text: str) -> Optional[str]:
+    """손님 메시지의 언어. "Respond in the same language" 만으로는 gemma3:12b 가 영어 질문에도
+    한국어로 답해서(손님 태그 "[손님]" 등에 끌려감), 판별한 언어를 프롬프트에 명시한다.
+    한글 한 글자는 영문자 약 3개로 쳐서 "VPN 연결이 끊겨요" 같은 섞인 문장은 한국어로 본다."""
+    hangul = kana = han = latin = 0
+    for c in text or "":
+        if "\uac00" <= c <= "\ud7a3" or "\u3130" <= c <= "\u318f":
+            hangul += 1
+        elif "\u3040" <= c <= "\u30ff":
+            kana += 1
+        elif "\u4e00" <= c <= "\u9fff":
+            han += 1
+        elif c.isascii() and c.isalpha():
+            latin += 1
+    if kana:
+        return "Japanese"
+    if hangul and hangul * 3 >= latin:
+        return "Korean"
+    if han and han * 3 >= latin:
+        return "Chinese"
+    if latin >= 2:
+        return "English"
+    return None
+
+
+def with_language_rule(system_prompt: str, message: str) -> str:
+    language = detect_language(message)
+    if not language:
+        return system_prompt
+    return f"{system_prompt}\n\nThe guest's latest message is in {language}. Reply in {language} only."
+
+
 def clean_reply(text: str, npc_name: str) -> str:
     reply = (text or "").strip()
     name_tag = re.compile(r"^\s*\**" + re.escape(npc_name.strip()) + r"\**\s*[:：]\s*") if npc_name.strip() else None
@@ -97,6 +129,7 @@ async def npc_chat(request: Request, body: NPCChatRequest):
         npc_name=body.npc_name,
         npc_role=body.npc_role,
     )
+    system_prompt = with_language_rule(system_prompt, body.message)
 
     messages: list[dict] = []
     for msg in body.history[-20:]:

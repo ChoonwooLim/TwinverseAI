@@ -149,3 +149,37 @@ def test_npc_endpoint_returns_reply_without_name_tag(monkeypatch, npc_module):
     response = asyncio.run(npc_module.npc_chat.__wrapped__(request=None, body=_npc_body()))
 
     assert response.response == "오전 10시 회의가 있어요."
+
+
+@pytest.mark.parametrize(
+    ("message", "language"),
+    [
+        ("Hi! Where is the meeting room?", "English"),
+        ("What does 안녕 mean?", "English"),
+        ("VPN 연결이 자꾸 끊겨요", "Korean"),
+        ("회의실 예약하고 싶어요", "Korean"),
+        ("会議室はどこですか？", "Japanese"),
+        ("会议室在哪里？", "Chinese"),
+        ("ㅋㅋ", "Korean"),
+        ("?!", None),
+        ("👍", None),
+    ],
+)
+def test_npc_detects_guest_language(npc_module, message, language):
+    assert npc_module.detect_language(message) == language
+
+
+def test_npc_prompt_names_the_guest_language(monkeypatch, npc_module):
+    seen = []
+
+    async def spy(messages, **kwargs):
+        seen.append(messages)
+        return local_llm.ChatResult(text="The meeting room is on the 2nd floor.", backend="ollama", model="gemma3:12b")
+
+    monkeypatch.setattr(npc_module.local_llm, "chat", spy)
+    body = _npc_body().model_copy(update={"message": "Where is the meeting room?"})
+    asyncio.run(npc_module.npc_chat.__wrapped__(request=None, body=body))
+
+    (messages,) = seen
+    assert messages[0]["role"] == "system"
+    assert messages[0]["content"].endswith("The guest's latest message is in English. Reply in English only.")
