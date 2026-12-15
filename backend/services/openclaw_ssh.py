@@ -99,8 +99,14 @@ def ssh_run(command: str, timeout: int = 20) -> tuple[int, str, str]:
 
 
 def openclaw_exec(subcommand: str, timeout: int = 20) -> tuple[int, str, str]:
-    """Run `docker exec <container> openclaw <subcommand>`."""
-    cmd = f"docker exec {shlex.quote(CONTAINER)} openclaw {subcommand}"
+    """Run `docker exec -u node <container> openclaw <subcommand>`.
+
+    The gateway runs as `node`. A config write done as root (the docker exec
+    default) briefly leaves openclaw.json root-owned, the gateway's inotify
+    watch fails with EACCES and hot reload stops until the container restarts,
+    so every CLI call runs as the same user as the gateway.
+    """
+    cmd = f"docker exec -u node {shlex.quote(CONTAINER)} openclaw {subcommand}"
     return ssh_run(cmd, timeout=timeout)
 
 

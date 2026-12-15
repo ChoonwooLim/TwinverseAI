@@ -218,3 +218,14 @@ async def test_local_llm_status_endpoint_never_500s(monkeypatch):
     monkeypatch.setattr(console, "ensure_configured", not_configured)
     out = await console.local_llm_status_endpoint(None)
     assert out["viaSsh"]["error"]["detail"] == "OpenClaw SSH not configured"
+
+
+def test_openclaw_cli_runs_as_gateway_user(monkeypatch):
+    # Root-run config writes break the gateway's config watcher (EACCES).
+    from services import openclaw_ssh
+
+    seen = []
+    monkeypatch.setattr(openclaw_ssh, "ssh_run", lambda cmd, timeout=20: (seen.append(cmd), (0, "", ""))[1])
+    openclaw_ssh.openclaw_exec("config get gateway.port")
+
+    assert seen == [f"docker exec -u node {openclaw_ssh.CONTAINER} openclaw config get gateway.port"]
