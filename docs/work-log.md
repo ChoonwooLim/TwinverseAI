@@ -528,7 +528,7 @@
 
 - **증상**: CORS 해결 직후 새 에러 — 401 Unauthorized "Invalid token" (GET/POST /api/ps2/*)
 - **크로스 검증**:
-  - Orbitron docker exec env → `SECRET_KEY=orbitron-twinverseai-secret-key-2026` (GPU PC .env와 동일)
+  - Orbitron docker exec env → `SECRET_KEY=(공개되어 2026-12-26 폐기한 값)` (GPU PC .env와 동일)
   - Orbitron 로그인 API로 방금 발급받은 토큰을 GPU PC 로컬/터널 양쪽 엔드포인트에 전송 → HTTP 200 ✓
   - 즉 양쪽 서버 완벽 호환, 서버 측 문제 아님
 - **근본 원인**: 사용자 브라우저 localStorage의 토큰이 stale
@@ -1510,7 +1510,7 @@ OpenClaw 롤백 후에도 `https://twinverseai.twinverse.org/admin/...` 가 502 
 
 - **DeskRPG 정상모드 채팅 stuck — 깊은 진단**
   - 증상: `wss://tvdesk.twinverse.org/socket.io/?EIO=4&transport=websocket failed: WebSocket is closed before the connection is established` 무한 reconnect. Ctrl+Shift+N (시크릿) 에서는 정상 동작
-  - 진단 시퀀스: 캐릭터(`Steven`)/채널(`twinverse-AI`) DB 매핑 검증 → JWT 토큰 secret 확인 (admin 토큰 `orbitron-twinverseai-secret-key-2026` 으로 정상 서명, exp 2026-05-17) → 폴링 핸드셰이크는 3 경로 (직접·proxy·tunnel) 모두 200 → curl WS upgrade 도 HTTP/1.1 강제 시 101 정상 → 즉, **transport 레벨에선 문제 없음**, 그러나 브라우저 console 에 React render 루프 + `disconnect` cleanup 무한 호출
+  - 진단 시퀀스: 캐릭터(`Steven`)/채널(`twinverse-AI`) DB 매핑 검증 → JWT 토큰 secret 확인 (admin 토큰 `(공개되어 2026-12-26 폐기한 값)` 으로 정상 서명, exp 2026-05-17) → 폴링 핸드셰이크는 3 경로 (직접·proxy·tunnel) 모두 200 → curl WS upgrade 도 HTTP/1.1 강제 시 101 정상 → 즉, **transport 레벨에선 문제 없음**, 그러나 브라우저 console 에 React render 루프 + `disconnect` cleanup 무한 호출
   - 3 중 근본 원인 식별:
     1. **HttpOnly 쿠키 회복 불가**: deskrpg `token` 쿠키가 HttpOnly 라 JS 가 절대 못 지움. 5/1 자가복구 코드의 `document.cookie = "token=; expires=..."` 가 무력 → stale 토큰이 영구 남음. 5/1 패치가 stuck 시나리오를 "감지는 하지만 복구는 못하는" 상태로 만듦.
     2. **proxy.js 가 토큰 존재만 체크**: 옛 `hasDeskToken()` 은 `token=...` 패턴 매칭만 — 만료/위조도 그대로 통과. 게다가 proxy 가 fallback secret (`twinverse-deskrpg-jwt-secret-2026-04`) 사용 중이라 verify 도 secret mismatch 위험.
