@@ -541,23 +541,17 @@ def health_check():
             doc_count = session.exec(select(func.count(Document.id))).one()
             post_count = session.exec(select(func.count(Post.id))).one()
             file_count = session.exec(select(func.count(FileRecord.id))).one()
-        uploads = _get_uploads_dir()
-        upload_files = [f.name for f in uploads.iterdir()] if uploads.is_dir() else []
-        defaults = Path("/app/gallery-defaults")
-        default_files = [f.name for f in defaults.iterdir()] if defaults.is_dir() else []
         return {
             "status": "ok",
             "db": "connected",
             "documents": doc_count,
             "posts": post_count,
             "files": file_count,
-            "uploads_dir": str(uploads),
-            "uploads_files": upload_files,
-            "defaults_dir": str(defaults),
-            "defaults_files": default_files,
         }
     except Exception as e:
-        return {"status": "error", "db": str(e)}
+        # Open to anyone: the reason goes to the log, not into the answer.
+        print(f"[health] database check failed: {e}")
+        return {"status": "error", "db": "unavailable"}
 
 
 # Serve uploaded files — 명시적 API 라우트 (StaticFiles mount 대신)
