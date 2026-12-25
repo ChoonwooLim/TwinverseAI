@@ -19,12 +19,11 @@ import os
 import re
 import logging
 from typing import Optional
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
-from rate_limit import limiter
 import httpx
 
-from services import local_llm
+from services import local_llm, npc_callers
 
 logger = logging.getLogger("twinverse.npc")
 
@@ -121,10 +120,9 @@ def clean_reply(text: str, npc_name: str) -> str:
     return reply or (text or "").strip()
 
 
-@router.post("/chat", response_model=NPCChatResponse)
-@limiter.limit("120/minute")
+@router.post("/chat", response_model=NPCChatResponse, dependencies=[Depends(npc_callers.admit)])
 async def npc_chat(request: Request, body: NPCChatRequest):
-    """슬롯당 6 플레이어 × NPC 10명 동시 대화를 감안해 120/min rate limit."""
+    """서명한 궁궐 사이트는 따로 120/min, 서명 없는 호출은 주소마다 20/min 이고 모두 합쳐 40/min (services/npc_callers.py)."""
     system_prompt = body.system_prompt or DEFAULT_SYSTEM_PROMPT.format(
         npc_name=body.npc_name,
         npc_role=body.npc_role,

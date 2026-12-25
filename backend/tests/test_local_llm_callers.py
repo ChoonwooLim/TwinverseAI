@@ -99,7 +99,7 @@ def _npc_body():
 def test_npc_reports_answering_engine(monkeypatch, npc_module):
     calls = []
     monkeypatch.setattr(npc_module.local_llm, "chat", _fake_chat("오전 10시 회의가 있어요.", calls=calls))
-    response = asyncio.run(npc_module.npc_chat.__wrapped__(request=None, body=_npc_body()))
+    response = asyncio.run(npc_module.npc_chat(request=None, body=_npc_body()))
 
     assert response.provider == "magnitude"
     assert response.response == "오전 10시 회의가 있어요."
@@ -112,7 +112,7 @@ def test_npc_reports_answering_engine(monkeypatch, npc_module):
 def test_npc_uses_only_ollama_by_default(monkeypatch, npc_module):
     calls = []
     monkeypatch.setattr(npc_module.local_llm, "chat", _fake_chat("안녕하세요.", calls=calls))
-    asyncio.run(npc_module.npc_chat.__wrapped__(request=None, body=_npc_body()))
+    asyncio.run(npc_module.npc_chat(request=None, body=_npc_body()))
 
     (kwargs,) = calls
     assert kwargs["config"].backends == ("ollama",)
@@ -121,7 +121,7 @@ def test_npc_never_raises_when_everything_fails(monkeypatch, npc_module):
     failure = local_llm.LocalLLMError([("magnitude", "unreachable")])
     monkeypatch.setattr(npc_module.local_llm, "chat", _fake_chat(error=failure))
     monkeypatch.setattr(npc_module, "FALLBACK", "")
-    response = asyncio.run(npc_module.npc_chat.__wrapped__(request=None, body=_npc_body()))
+    response = asyncio.run(npc_module.npc_chat(request=None, body=_npc_body()))
     assert response.provider == "none"
     assert "지니" in response.response
 
@@ -146,7 +146,7 @@ def test_npc_reply_drops_leading_speaker_tag(npc_module, raw, expected):
 
 def test_npc_endpoint_returns_reply_without_name_tag(monkeypatch, npc_module):
     monkeypatch.setattr(npc_module.local_llm, "chat", _fake_chat("[지니]: 오전 10시 회의가 있어요."))
-    response = asyncio.run(npc_module.npc_chat.__wrapped__(request=None, body=_npc_body()))
+    response = asyncio.run(npc_module.npc_chat(request=None, body=_npc_body()))
 
     assert response.response == "오전 10시 회의가 있어요."
 
@@ -178,7 +178,7 @@ def test_npc_prompt_names_the_guest_language(monkeypatch, npc_module):
 
     monkeypatch.setattr(npc_module.local_llm, "chat", spy)
     body = _npc_body().model_copy(update={"message": "Where is the meeting room?"})
-    asyncio.run(npc_module.npc_chat.__wrapped__(request=None, body=body))
+    asyncio.run(npc_module.npc_chat(request=None, body=body))
 
     (messages,) = seen
     assert messages[0]["role"] == "system"
