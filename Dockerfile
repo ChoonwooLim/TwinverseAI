@@ -29,7 +29,7 @@ ENV DOCS_DIR=/app/docs
 # 환경변수 — Orbitron 대시보드에서 DATABASE_URL을 반드시 주입할 것
 ENV UPLOAD_DIR=/app/uploads
 ENV FRONTEND_URL=https://twinverseai.twinverse.org
-ENV SECRET_KEY=orbitron-twinverseai-secret-key-2026
+# SECRET_KEY 는 여기에 적지 않는다(공개 저장소). 없으면 서버가 스스로 만들어 DB에 보관한다 (services/signing_key.py)
 ENV DATABASE_URL=postgresql://orbitron_user:orbitron_db_pass@orbitron-twinverseai-db:5432/orbitron_db
 
 # uploads 디렉토리 (갤러리 기본 이미지는 backend/gallery_defaults/에 포함)
