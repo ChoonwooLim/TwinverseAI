@@ -6,4 +6,4 @@ PYTHON="${VOICE_PYTHON:-$PWD/venv/bin/python}"
 NVIDIA_LIBRARY_PATH="$("$PYTHON" -m app.cuda_paths)"
 export LD_LIBRARY_PATH="$NVIDIA_LIBRARY_PATH${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 if (($#)); then exec "$PYTHON" "$@"; fi
-exec "$PYTHON" -m uvicorn app.main:app --host 0.0.0.0 --port 8101 --workers 1 --no-access-log --log-level info
+exec "$PYTHON" -m uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8101 --workers 1 --no-access-log --log-level info
