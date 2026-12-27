@@ -36,8 +36,11 @@ class Rest:
             t = time.monotonic()
             try:
                 await asyncio.to_thread(self._load)
+                failed = False
             except Exception as e:
                 logger.error("cannot load: %s", e)
+                failed = True
+            if failed:  # outside the except: the error still holds what was half loaded, and the card would not get it back
                 await asyncio.to_thread(self._unload)
                 self.refused = time.monotonic() + RETRY
                 return

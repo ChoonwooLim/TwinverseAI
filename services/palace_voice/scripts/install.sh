@@ -16,7 +16,9 @@ sudo chmod 0755 "$TO"/scripts/*.sh
 sudo "$UV" pip install -q --python "$TO/venv/bin/python" --link-mode=copy -r requirements.txt
 if [[ -n "$MODELS" ]]; then
   for m in models--Qwen--Qwen3-TTS-12Hz-1.7B-Base models--mobiuslabsgmbh--faster-whisper-large-v3-turbo; do
-    sudo rsync -rlt --chmod=D755,F644 "$MODELS/hub/$m" "$TO/models/hub/"
+    # Newer Hugging Face tools keep big files outside the model's folder and link to them; those are copied as real files.
+    sudo install -d -m 0755 "$TO/models/hub/$m"
+    sudo rsync -rlt --copy-unsafe-links --chmod=D755,F644 "$MODELS/hub/$m/" "$TO/models/hub/$m/"
   done
 fi
 sudo install -m 0644 systemd/palace-voice.service /etc/systemd/system/palace-voice.service

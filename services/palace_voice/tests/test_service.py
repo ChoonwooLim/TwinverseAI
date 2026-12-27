@@ -1,10 +1,12 @@
 """The contract with the palace website, with stand-ins for the models."""
 
+import asyncio
 import base64
 import dataclasses
 import hashlib
 import json
 import time
+import weakref
 
 import httpx
 import pytest
@@ -131,6 +133,27 @@ def test_no_room_on_the_card_is_said_and_not_forced(client, monkeypatch):
     assert post(client, "/v1/hear?lang=ko", b"\0\0" * 8000).status_code == 503
     res = client.get("/ready?wake=1")
     assert res.status_code == 503 and res.json()["ready"] is False
+
+
+def test_what_was_half_loaded_is_let_go():
+    class Model:
+        pass
+
+    seen = []
+
+    def load():
+        model = Model()
+        seen.append(weakref.ref(model))
+        raise RuntimeError("no engine")
+
+    async def go():
+        rest = Rest(load, lambda: seen.append(seen[0]() is None), 60)
+        rest.poke()
+        await rest._waking
+        assert rest.awake is False and rest.possible is False
+
+    asyncio.run(go())
+    assert seen[1] is True
 
 
 def test_one_line_decides_who_has_which_voice():
