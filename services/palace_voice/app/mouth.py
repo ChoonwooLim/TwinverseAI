@@ -1,5 +1,6 @@
 """Text to speech with Qwen3-TTS. voices/cast.json gives each person of the palace a voice: voices/<voice>.wav with
-the words in voices/<voice>.txt. Those samples were made by Qwen3-TTS VoiceDesign from a written description, so no real person is copied."""
+the words in voices/<voice>.txt. Where there is a voices/<voice>.whole.wav, the voice itself is taken from that longer sample
+and only the way of talking from the short one. Those samples were made by Qwen3-TTS VoiceDesign from a written description, so no real person is copied."""
 
 from __future__ import annotations
 
@@ -33,6 +34,7 @@ def claim(settings: Settings) -> None:
 class Mouth:
     def __init__(self, settings: Settings) -> None:
         self._s, self._model, self._voices, self._one = settings, None, find_voices(settings.voices_dir), threading.Lock()
+        self._known: dict[str, dict] = {}
 
     @property
     def voices(self) -> list[str]:
@@ -44,10 +46,22 @@ class Mouth:
         if not self._voices:
             raise RuntimeError(f"no voices in {self._s.voices_dir}")
         self._model = FasterQwen3TTS.from_pretrained(self._s.tts_model, max_seq_len=1024)
+        # This stage is fixed when the model warms up, so it is set before.
+        self._model.predictor_graph.temperature = self._s.voice_fine_freedom
         self._model.warmup(prefill_len=200)
-        for name in self._voices:  # reads each sample once and keeps what it learned
+        for name, (wav, words) in self._voices.items():
+            self._known[name] = self._learn(wav, words)
             for _ in self.say(name, "어서 오시오.", "ko", threading.Event()):
                 pass
+
+    def _learn(self, wav: Path, words: str) -> dict:
+        """What is needed to speak like a sample, read once."""
+        model = self._model.model
+        # Half a second of silence, so that the sample's last sound does not run into the first word.
+        learned = model.create_voice_clone_prompt(ref_audio=self._model._load_ref_audio_with_silence(str(wav), silence_secs=0.5), ref_text=words)
+        if (whole := timbre(wav)) != wav:
+            learned[0].ref_spk_embedding = model.create_voice_clone_prompt(ref_audio=str(whole), x_vector_only_mode=True)[0].ref_spk_embedding
+        return {"voice_clone_prompt": model._prompt_items_to_voice_clone_prompt(learned), "ref_text": words}
 
     def unload(self) -> None:
         import gc
@@ -56,22 +70,24 @@ class Mouth:
 
         with self._one:
             self._model = None
+            self._known.clear()
             gc.collect()
             torch.cuda.empty_cache()
 
     def say(self, voice: str, text: str, lang: str, stop: threading.Event) -> Iterator[bytes]:
         """PCM16, 24 kHz, mono, piece by piece. Only one voice is made at a time."""
         import numpy as np
+        import torch
 
-        wav, words = self._voices[voice]
         with self._one:
             if stop.is_set():
                 return
             # Speech runs at about 6 syllables a second; three times that is a run-away and is cut.
             longest = int(12.5 * max(4.0, len(text) / 6 * 3))
+            torch.manual_seed(self._s.voice_seed)
             pieces = self._model.generate_voice_clone_streaming(
-                text=text, language=LANGUAGES.get(lang, "Auto"), ref_audio=str(wav), ref_text=words,
-                chunk_size=self._s.chunk_frames, temperature=0.7, top_p=0.9, max_new_tokens=min(longest, 700))
+                text=text, language=LANGUAGES.get(lang, "Auto"), **self._known[voice],
+                chunk_size=self._s.chunk_frames, temperature=self._s.voice_freedom, top_p=0.9, max_new_tokens=min(longest, 700))
             try:
                 for sound, rate, _ in pieces:
                     if stop.is_set():
@@ -81,6 +97,12 @@ class Mouth:
                     yield (np.clip(np.asarray(sound, dtype=np.float32), -1, 1) * 32767).astype("<i2").tobytes()
             finally:
                 pieces.close()
+
+
+def timbre(wav: Path) -> Path:
+    """Where the voice itself is taken from: the whole sample when there is one."""
+    whole = wav.with_suffix(".whole.wav")
+    return whole if whole.exists() else wav
 
 
 def find_voices(folder: Path) -> dict[str, tuple[Path, str]]:

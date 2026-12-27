@@ -40,6 +40,11 @@ class Settings:
     idle_minutes: float = _number("VOICE_IDLE_MINUTES", 10, 0.1, 1440)
     # Frames of 80 ms per piece of sound. The first pieces are small so the voice starts early.
     chunk_frames: int = int(_number("VOICE_CHUNK_FRAMES", 4, 1, 24))
+    # How freely the voice varies from one sentence to the next: the words' melody, and the fine sound beneath it. Low keeps one person.
+    voice_freedom: float = _number("VOICE_FREEDOM", 0.3, 0.05, 1.5)
+    voice_fine_freedom: float = _number("VOICE_FINE_FREEDOM", 0.3, 0.05, 1.5)
+    # The same sentence always sounds the same.
+    voice_seed: int = int(_number("VOICE_SEED", 1, 0, 2**31))
     max_waiting: int = int(_number("VOICE_MAX_WAITING", 6, 1, 64))
     max_seconds: int = int(_number("VOICE_MAX_SECONDS", 20, 2, 60))
     max_text: int = int(_number("VOICE_MAX_TEXT", 300, 40, 1000))
