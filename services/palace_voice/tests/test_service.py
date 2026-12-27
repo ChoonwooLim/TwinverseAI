@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import dataclasses
+import gc
 import hashlib
 import json
 import time
@@ -146,8 +147,12 @@ def test_what_was_half_loaded_is_let_go():
         seen.append(weakref.ref(model))
         raise RuntimeError("no engine")
 
+    def unload():
+        gc.collect()  # as the real one does
+        seen.append(seen[0]() is None)
+
     async def go():
-        rest = Rest(load, lambda: seen.append(seen[0]() is None), 60)
+        rest = Rest(load, unload, 60)
         rest.poke()
         await rest._waking
         assert rest.awake is False and rest.possible is False
