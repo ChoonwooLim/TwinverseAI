@@ -165,5 +165,5 @@ def test_one_line_decides_who_has_which_voice():
     found = find_voices(Settings().voices_dir)
     assert list(found) == ["sumunjang"]
     wav, words = found["sumunjang"]
-    assert wav.name == "gungwan.wav" and wav.exists() and words.startswith("나는 광화문을")
-    assert timbre(wav).name == "gungwan.whole.wav" and timbre(wav.with_name("nojang.wav")).name == "nojang.wav"
+    assert wav.name == "dabujin2.wav" and wav.exists() and words.startswith("먼 길 오시느라")
+    assert timbre(wav).name == "dabujin2.whole.wav" and timbre(wav.with_name("nojang.wav")).name == "nojang.wav"
