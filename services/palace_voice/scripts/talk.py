@@ -42,7 +42,8 @@ def main(key_file: str, wav: str, system_file: str, turns: int) -> None:
             with c.stream("POST", "/v1/think", content=ask, headers=signed(ask)) as r:
                 for line in r.iter_lines():
                     text += json.loads(line).get("d", "")
-                    if re.search(r"[.!?…]\s", text):
+                    if whole := re.match(r".*?[.!?…]+(?=\s)", text, re.S):
+                        text = whole[0]
                         break
             mark("words")
             say = json.dumps({"voice": "sumunjang", "text": text.strip()[:300], "lang": "ko"}).encode()
