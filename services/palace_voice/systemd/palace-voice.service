@@ -2,18 +2,22 @@
 Description=Twinverse palace voice (Whisper + Qwen3-TTS + Ollama)
 Wants=network-online.target
 After=network-online.target ollama.service live-interpretation.service
-# When the graphics card is too full the service stops instead of squeezing the others, and tries again a minute later.
 StartLimitIntervalSec=0
 
 [Service]
 Type=simple
 # No secrets and no data of its own, so systemd makes up a user for as long as it runs.
 DynamicUser=yes
+SupplementaryGroups=video render
 WorkingDirectory=/srv/palace-voice
 EnvironmentFile=-/etc/palace-voice.env
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONDONTWRITEBYTECODE=1
-Environment=HF_HOME=/var/cache/palace-voice/huggingface
+# The models lie beside the program and are never fetched while it runs.
+Environment=HF_HOME=/srv/palace-voice/models
+Environment=HF_HUB_OFFLINE=1
+Environment=HOME=/var/cache/palace-voice
+Environment=XDG_CACHE_HOME=/var/cache/palace-voice
 Environment=NUMBA_CACHE_DIR=/var/cache/palace-voice/numba
 ExecStart=/srv/palace-voice/scripts/launch.sh
 Restart=on-failure

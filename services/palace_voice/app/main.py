@@ -3,7 +3,7 @@
 POST /v1/hear?lang=ko   body: PCM16 16 kHz mono          -> {"text", "lang", "ms"}
 POST /v1/think          body: {"system", "messages"}     -> lines of JSON: {"d": "words"} ... {"done": true}
 POST /v1/say            body: {"voice", "text", "lang"}  -> PCM16 24 kHz mono, as it is made
-GET  /ready             200 once everything is loaded
+GET  /ready             who can speak; with ?wake=1 the models are fetched, because somebody came to the palace
 
 What people say and hear is never written to disk or to the log.
 """
@@ -25,6 +25,7 @@ from .callers import Callers
 from .config import Settings
 from .ears import LANGS, Ears
 from .mouth import RATE, Mouth, claim
+from .rest import Rest
 
 logger = logging.getLogger("palace_voice")
 TEXT_BODY_MAX = 64_000
@@ -51,18 +52,25 @@ def create_app(settings: Settings | None = None, ears=None, mouth=None, transpor
     ears, mouth, callers = ears or Ears(s), mouth or Mouth(s), Callers(s.extra_keys)
     hearing, saying, one_ear = Queue(s.max_waiting), Queue(s.max_waiting), asyncio.Lock()
 
+    def load() -> None:
+        if real:
+            claim(s)
+        ears.load()
+        mouth.load()
+
+    def unload() -> None:
+        ears.unload()
+        mouth.unload()
+
     @asynccontextmanager
     async def life(app: FastAPI):
-        if real:
-            await asyncio.to_thread(claim, s)
-        await asyncio.to_thread(ears.load)
-        await asyncio.to_thread(mouth.load)
-        app.state.ready = True
+        rest = app.state.rest = Rest(load, unload, s.idle_minutes * 60)
+        watch = asyncio.create_task(rest.watch())
         async with httpx.AsyncClient(base_url=s.ollama_url, timeout=httpx.Timeout(30.0, connect=3.0), transport=transport) as app.state.ollama:
             yield
+        watch.cancel()
 
     app = FastAPI(lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.ready = False
 
     async def admitted(request: Request, most: int) -> bytes:
         size = request.headers.get("content-length", "")
@@ -74,8 +82,11 @@ def create_app(settings: Settings | None = None, ears=None, mouth=None, transpor
         return body
 
     @app.get("/ready")
-    async def ready():
-        return JSONResponse({"ready": app.state.ready, "voices": mouth.voices}, 200 if app.state.ready else 503)
+    async def ready(wake: bool = False):
+        rest = app.state.rest
+        if wake:
+            rest.poke()
+        return JSONResponse({"ready": rest.possible, "awake": rest.awake, "voices": mouth.voices}, 200 if rest.possible else 503)
 
     @app.post("/v1/hear")
     async def hear(request: Request, lang: str = ""):
@@ -83,7 +94,7 @@ def create_app(settings: Settings | None = None, ears=None, mouth=None, transpor
         if len(pcm) < 6_400 or len(pcm) % 2:  # under 0.2 s nobody has said anything
             return {"text": "", "lang": lang or "ko", "ms": 0}
         with hearing:
-            async with one_ear:
+            async with app.state.rest, one_ear:
                 t = time.perf_counter()
                 heard = await asyncio.to_thread(ears.hear, pcm, lang if lang in LANGS else None)
         return {"text": heard.text, "lang": heard.lang, "ms": round((time.perf_counter() - t) * 1000)}
@@ -94,6 +105,7 @@ def create_app(settings: Settings | None = None, ears=None, mouth=None, transpor
         messages = [{"role": m["role"], "content": str(m["content"])} for m in ask.get("messages", []) if isinstance(m, dict) and m.get("role") in ("user", "assistant") and m.get("content")]
         if not messages or not isinstance(ask.get("system"), str):
             raise HTTPException(400, "Nothing to answer.")
+        app.state.rest.poke()
         # The same options as the text chat uses: other ones would make Ollama load the model again.
         # "warm" only lets the model read the long part before the guest has finished speaking.
         body = {"model": s.ollama_model, "stream": True, "options": {"num_predict": 1 if ask.get("warm") is True else 512}, "messages": [{"role": "system", "content": ask["system"]}, *messages]}
@@ -125,6 +137,11 @@ def create_app(settings: Settings | None = None, ears=None, mouth=None, transpor
         if not text or len(text) > s.max_text:
             raise HTTPException(400, "Nothing to say, or too much.")
         saying.__enter__()
+        try:
+            await app.state.rest.__aenter__()
+        except BaseException:
+            saying.__exit__()
+            raise
         loop, out, stop = asyncio.get_running_loop(), asyncio.Queue(), threading.Event()
 
         def make() -> None:
@@ -137,6 +154,7 @@ def create_app(settings: Settings | None = None, ears=None, mouth=None, transpor
                 end = e
             loop.call_soon_threadsafe(out.put_nowait, end)
             loop.call_soon_threadsafe(saying.__exit__)
+            loop.call_soon_threadsafe(app.state.rest.leave)
 
         threading.Thread(target=make, daemon=True).start()
         first = await out.get()

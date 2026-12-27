@@ -23,7 +23,7 @@ def claim(settings: Settings) -> None:
     import torch
 
     free, total = torch.cuda.mem_get_info()
-    need = (settings.vram_limit_gb + settings.vram_spare_gb) * 2**30
+    need = (settings.vram_limit_gb + settings.vram_ears_gb * (settings.whisper_device == "cuda") + settings.vram_spare_gb) * 2**30
     if free < need:
         raise NoRoom(f"{free / 2**30:.1f} GB free on the card, {need / 2**30:.1f} GB needed")
     torch.cuda.set_per_process_memory_fraction(settings.vram_limit_gb * 2**30 / total)
@@ -31,7 +31,7 @@ def claim(settings: Settings) -> None:
 
 class Mouth:
     def __init__(self, settings: Settings) -> None:
-        self._s, self._model, self._voices, self._one = settings, None, {}, threading.Lock()
+        self._s, self._model, self._voices, self._one = settings, None, find_voices(settings.voices_dir), threading.Lock()
 
     @property
     def voices(self) -> list[str]:
@@ -40,7 +40,6 @@ class Mouth:
     def load(self) -> None:
         from faster_qwen3_tts import FasterQwen3TTS
 
-        self._voices = find_voices(self._s.voices_dir)
         if not self._voices:
             raise RuntimeError(f"no voices in {self._s.voices_dir}")
         self._model = FasterQwen3TTS.from_pretrained(self._s.tts_model, max_seq_len=1024)
@@ -48,6 +47,16 @@ class Mouth:
         for name in self._voices:  # reads each sample once and keeps what it learned
             for _ in self.say(name, "어서 오시오.", "ko", threading.Event()):
                 pass
+
+    def unload(self) -> None:
+        import gc
+
+        import torch
+
+        with self._one:
+            self._model = None
+            gc.collect()
+            torch.cuda.empty_cache()
 
     def say(self, voice: str, text: str, lang: str, stop: threading.Event) -> Iterator[bytes]:
         """PCM16, 24 kHz, mono, piece by piece. Only one voice is made at a time."""

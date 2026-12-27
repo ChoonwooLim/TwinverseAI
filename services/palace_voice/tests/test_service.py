@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.ears import GHOSTS, Heard
 from app.main import create_app
+from app.rest import Rest
 
 KEY = Ed25519PrivateKey.generate()
 PUBLIC = base64.urlsafe_b64encode(KEY.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode().rstrip("=")
@@ -27,13 +28,18 @@ def signed(body: bytes, key=KEY, at=None, name="test"):
 
 
 class Ears:
-    def load(self): pass
+    loads, room = 0, True
+    def load(self):
+        if not self.room: raise RuntimeError("card full")
+        type(self).loads += 1
+    def unload(self): pass
     def hear(self, pcm, lang): return Heard("광화문은 어떤 문인가요?", lang or "ko")
 
 
 class Mouth:
     voices, broken = ["sumunjang"], False
     def load(self): pass
+    def unload(self): pass
     def say(self, voice, text, lang, stop):
         if self.broken: raise RuntimeError("card full")
         for i in range(3):
@@ -103,3 +109,24 @@ def test_a_failed_voice_is_an_error_and_frees_its_place(client, monkeypatch):
 def test_lines_whisper_invents_from_noise():
     assert GHOSTS.search("시청해주셔서 감사합니다.") and GHOSTS.search("Thank you for watching!")
     assert not GHOSTS.search("감사합니다. 근정전은 어디예요?")
+
+
+def test_the_card_is_used_only_while_somebody_is_around(monkeypatch):
+    settings = dataclasses.replace(Settings(), extra_keys={"test": PUBLIC}, idle_minutes=0.0005)
+    watch = Rest.watch
+    monkeypatch.setattr(Rest, "watch", lambda self: watch(self, 0.01))
+    monkeypatch.setattr(Ears, "loads", 0)
+    ask = {"voice": "sumunjang", "text": "어서", "lang": "ko"}
+    with TestClient(create_app(settings, Ears(), Mouth(), httpx.MockTransport(ollama))) as c:
+        assert c.get("/ready").json() == {"ready": True, "awake": False, "voices": ["sumunjang"]} and Ears.loads == 0
+        assert post(c, "/v1/say", ask).status_code == 200 and Ears.loads == 1
+        time.sleep(0.3)
+        assert c.get("/ready").json()["awake"] is False
+        assert post(c, "/v1/hear?lang=ko", b"\0\0" * 8000).status_code == 200 and Ears.loads == 2
+
+
+def test_no_room_on_the_card_is_said_and_not_forced(client, monkeypatch):
+    monkeypatch.setattr(Ears, "room", False)
+    assert post(client, "/v1/hear?lang=ko", b"\0\0" * 8000).status_code == 503
+    res = client.get("/ready?wake=1")
+    assert res.status_code == 503 and res.json()["ready"] is False

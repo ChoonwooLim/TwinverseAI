@@ -33,7 +33,11 @@ class Settings:
     ollama_model: str = os.getenv("VOICE_OLLAMA_MODEL") or "gemma3:12b"
     # The most this service may take of the shared graphics card, and what must stay free for the others.
     vram_limit_gb: float = _number("VOICE_VRAM_LIMIT_GB", 6.0, 1.0, 20.0)
+    # Hearing is not counted by the limit above; it takes about this much more.
+    vram_ears_gb: float = _number("VOICE_VRAM_EARS_GB", 1.6, 0.0, 4.0)
     vram_spare_gb: float = _number("VOICE_VRAM_SPARE_GB", 1.5, 0.0, 12.0)
+    # After this long without a word the models leave the card.
+    idle_minutes: float = _number("VOICE_IDLE_MINUTES", 10, 0.1, 1440)
     # Frames of 80 ms per piece of sound. The first pieces are small so the voice starts early.
     chunk_frames: int = int(_number("VOICE_CHUNK_FRAMES", 4, 1, 24))
     max_waiting: int = int(_number("VOICE_MAX_WAITING", 6, 1, 64))

@@ -31,6 +31,11 @@ class Ears:
         self._model = WhisperModel(self._s.whisper_model, device=self._s.whisper_device, compute_type=self._s.whisper_compute, cpu_threads=threads)
         self.hear(b"\0\0" * 16_000, "ko", guard=False)  # the first run builds the kernels
 
+    def unload(self) -> None:
+        if self._model:
+            self._model.model.unload_model()
+        self._model = None
+
     def hear(self, pcm16: bytes, lang: str | None, guard: bool = True) -> Heard:
         import numpy as np
 
