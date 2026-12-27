@@ -9,3 +9,5 @@ nvidia-cublas-cu12>=12,<13; platform_system == "Linux" and platform_machine == "
 nvidia-cudnn-cu12>=9,<10; platform_system == "Linux" and platform_machine == "x86_64"
 # Text to speech: Qwen3-TTS (Apache-2.0) through CUDA graphs (MIT). Pinned: the streaming code is tied to this version.
 faster-qwen3-tts==0.5.4
+# 5.17 and later cannot load the Qwen3-TTS sound decoder (MimiConfig lost rope_theta).
+transformers>=5.16,<5.17
