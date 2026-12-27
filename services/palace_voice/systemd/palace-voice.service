@@ -1,0 +1,55 @@
+[Unit]
+Description=Twinverse palace voice (Whisper + Qwen3-TTS + Ollama)
+Wants=network-online.target
+After=network-online.target ollama.service live-interpretation.service
+# When the graphics card is too full the service stops instead of squeezing the others, and tries again a minute later.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+# No secrets and no data of its own, so systemd makes up a user for as long as it runs.
+DynamicUser=yes
+WorkingDirectory=/srv/palace-voice
+EnvironmentFile=-/etc/palace-voice.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=HF_HOME=/var/cache/palace-voice/huggingface
+Environment=NUMBA_CACHE_DIR=/var/cache/palace-voice/numba
+ExecStart=/srv/palace-voice/scripts/launch.sh
+Restart=on-failure
+RestartSec=60
+TimeoutStopSec=20
+KillSignal=SIGINT
+CacheDirectory=palace-voice
+CacheDirectoryMode=0700
+UMask=0077
+# If memory runs out, this one goes first.
+MemoryHigh=12G
+MemoryMax=16G
+MemorySwapMax=0
+OOMScoreAdjust=900
+CPUWeight=50
+LimitCORE=0
+
+# GPU device nodes remain visible; PrivateDevices=true would break CUDA.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

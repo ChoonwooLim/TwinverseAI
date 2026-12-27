@@ -1,0 +1,16 @@
+# palace_voice
+
+경복궁 사람들과 음성으로 대화하기 위한 서비스. `twinverse-ai`(192.168.219.117)에서 포트 **8101**로 돈다.
+듣기(faster-whisper large-v3-turbo), 대답(Ollama gemma3:12b), 말하기(Qwen3-TTS 1.7B, Apache-2.0)를 한곳에서 이어 준다.
+
+- 부르는 쪽: korea.twinverse.org 서버만. 요청마다 Ed25519 서명을 확인한다. 비밀값은 없다.
+- 말소리와 글은 디스크에도 로그에도 남기지 않는다.
+- 목소리: `voices/<이름>.wav` 와 그 말을 적은 `.txt`. 글로 쓴 묘사로 만들었고(`scripts/design.py`) 실제 사람의 목소리를 본뜨지 않는다.
+- 그래픽카드: 말하기 모델은 `VOICE_VRAM_LIMIT_GB`(6) 안에서만 쓴다. 남은 메모리가 모자라면 이 서비스가 뜨지 않는다. 다른 서비스가 먼저다.
+
+```
+scripts/launch.sh                               # 서비스
+scripts/launch.sh -m scripts.design out/        # 목소리 후보
+scripts/launch.sh -m scripts.compare in/ out/   # 같은 문장으로 비교, 기다리는 시간 재기
+python -m pytest                                # 모델 없이 하는 시험
+```

@@ -1,0 +1,105 @@
+"""The contract with the palace website, with stand-ins for the models."""
+
+import base64
+import dataclasses
+import hashlib
+import json
+import time
+
+import httpx
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.ears import GHOSTS, Heard
+from app.main import create_app
+
+KEY = Ed25519PrivateKey.generate()
+PUBLIC = base64.urlsafe_b64encode(KEY.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode().rstrip("=")
+
+
+def signed(body: bytes, key=KEY, at=None, name="test"):
+    sent = int(at or time.time())
+    sign = key.sign(f"{sent}\n{hashlib.sha256(body).hexdigest()}".encode())
+    return {"x-npc-caller": name, "x-npc-time": str(sent), "x-npc-sign": base64.urlsafe_b64encode(sign).decode().rstrip("=")}
+
+
+class Ears:
+    def load(self): pass
+    def hear(self, pcm, lang): return Heard("광화문은 어떤 문인가요?", lang or "ko")
+
+
+class Mouth:
+    voices, broken = ["sumunjang"], False
+    def load(self): pass
+    def say(self, voice, text, lang, stop):
+        if self.broken: raise RuntimeError("card full")
+        for i in range(3):
+            if stop.is_set(): return
+            yield bytes([i, 0]) * 10
+
+
+def ollama(request: httpx.Request) -> httpx.Response:
+    ask = json.loads(request.content)
+    assert ask["stream"] and ask["options"]["num_predict"] in (1, 512) and ask["messages"][0]["role"] == "system"
+    if ask["messages"][0]["content"] == "fail":
+        return httpx.Response(500)
+    lines = [{"message": {"content": "어서 "}}, {"message": {"content": "오시오."}}, {"done": True, "message": {"content": ""}}]
+    return httpx.Response(200, text="\n".join(json.dumps(x) for x in lines))
+
+
+@pytest.fixture
+def client():
+    settings = dataclasses.replace(Settings(), extra_keys={"test": PUBLIC}, max_seconds=2)
+    with TestClient(create_app(settings, Ears(), Mouth(), httpx.MockTransport(ollama))) as c:
+        yield c
+
+
+def post(c, path, body, **kw):
+    body = body if isinstance(body, bytes) else json.dumps(body).encode()
+    return c.post(path, content=body, headers=signed(body, **kw))
+
+
+def test_strangers_are_refused(client):
+    body = b"\0\0" * 8000
+    assert client.post("/v1/hear", content=body).status_code == 401
+    assert post(client, "/v1/hear", body, key=Ed25519PrivateKey.generate()).status_code == 401
+    assert post(client, "/v1/hear", body, at=time.time() - 900).status_code == 401
+    assert post(client, "/v1/hear", body, name="nobody").status_code == 401
+    assert client.post("/v1/hear", content=body, headers=signed(b"other")).status_code == 401
+
+
+def test_hears(client):
+    assert post(client, "/v1/hear?lang=ko", b"\0\0" * 8000).json()["text"].startswith("광화문")
+    assert post(client, "/v1/hear?lang=ko", b"\0\0" * 100).json()["text"] == ""
+    assert post(client, "/v1/hear?lang=ko", b"\0\0" * 40_000).status_code == 413
+
+
+def test_thinks_word_by_word_and_says_when_it_fails(client):
+    ask = {"system": "you", "messages": [{"role": "user", "content": "안녕"}]}
+    got = [json.loads(x) for x in post(client, "/v1/think", ask).text.splitlines()]
+    assert got == [{"d": "어서 "}, {"d": "오시오."}, {"done": True}]
+    assert post(client, "/v1/think", {**ask, "system": "fail"}).text.strip() == '{"failed": true}'
+    assert post(client, "/v1/think", {"system": "you", "messages": []}).status_code == 400
+
+
+def test_speaks_in_pieces(client):
+    res = post(client, "/v1/say", {"voice": "sumunjang", "text": "어서 오시오.", "lang": "ko"})
+    assert res.content == b"\0\0" * 10 + b"\1\0" * 10 + b"\2\0" * 10 and "24000" in res.headers["content-type"]
+    assert post(client, "/v1/say", {"voice": "../etc", "text": "a"}).status_code == 404
+    assert post(client, "/v1/say", {"voice": "sumunjang", "text": "가" * 301}).status_code == 400
+
+
+def test_a_failed_voice_is_an_error_and_frees_its_place(client, monkeypatch):
+    monkeypatch.setattr(Mouth, "broken", True)
+    for _ in range(9):  # more than may wait at once
+        assert post(client, "/v1/say", {"voice": "sumunjang", "text": "어서"}).status_code == 503
+    monkeypatch.setattr(Mouth, "broken", False)
+    assert post(client, "/v1/say", {"voice": "sumunjang", "text": "어서"}).status_code == 200
+
+
+def test_lines_whisper_invents_from_noise():
+    assert GHOSTS.search("시청해주셔서 감사합니다.") and GHOSTS.search("Thank you for watching!")
+    assert not GHOSTS.search("감사합니다. 근정전은 어디예요?")
