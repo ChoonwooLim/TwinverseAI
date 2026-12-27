@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.ears import GHOSTS, Heard
 from app.main import create_app
+from app.mouth import find_voices
 from app.rest import Rest
 
 KEY = Ed25519PrivateKey.generate()
@@ -130,3 +131,10 @@ def test_no_room_on_the_card_is_said_and_not_forced(client, monkeypatch):
     assert post(client, "/v1/hear?lang=ko", b"\0\0" * 8000).status_code == 503
     res = client.get("/ready?wake=1")
     assert res.status_code == 503 and res.json()["ready"] is False
+
+
+def test_one_line_decides_who_has_which_voice():
+    found = find_voices(Settings().voices_dir)
+    assert list(found) == ["sumunjang"]
+    wav, words = found["sumunjang"]
+    assert wav.name == "gungwan.wav" and wav.exists() and words.startswith("멈추시오!")

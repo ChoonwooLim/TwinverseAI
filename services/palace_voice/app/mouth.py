@@ -1,8 +1,9 @@
-"""Text to speech with Qwen3-TTS. Each person of the palace has a voice of their own: voices/<name>.wav with the words in
-voices/<name>.txt. Those samples were made by Qwen3-TTS VoiceDesign from a written description, so no real person is copied."""
+"""Text to speech with Qwen3-TTS. voices/cast.json gives each person of the palace a voice: voices/<voice>.wav with
+the words in voices/<voice>.txt. Those samples were made by Qwen3-TTS VoiceDesign from a written description, so no real person is copied."""
 
 from __future__ import annotations
 
+import json
 import re
 import threading
 from pathlib import Path
@@ -83,9 +84,13 @@ class Mouth:
 
 
 def find_voices(folder: Path) -> dict[str, tuple[Path, str]]:
-    found = {}
+    """cast.json says who speaks with which sample. Without it every sample is a person of its own (for comparing them)."""
+    samples = {}
     for wav in sorted(folder.glob("*.wav")):
         words = wav.with_suffix(".txt")
         if re.fullmatch(r"[a-z]+[0-9]*", wav.stem) and words.exists():
-            found[wav.stem] = (wav, words.read_text(encoding="utf-8").strip())
-    return found
+            samples[wav.stem] = (wav, words.read_text(encoding="utf-8").strip())
+    cast = folder / "cast.json"
+    if not cast.exists():
+        return samples
+    return {who: samples[voice] for who, voice in json.loads(cast.read_text(encoding="utf-8")).items()}
