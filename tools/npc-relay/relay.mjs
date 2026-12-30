@@ -4,7 +4,8 @@
 // program on the same PC, and this program signs the question (backend/services/npc_callers.py checks it).
 // Only this PC can reach it, and it passes on nothing but NPC questions.
 //
-//   node relay.mjs --keys <folder>           starts it (does nothing when it already runs)
+//   node relay.mjs                           starts it without a key: the server's small share for unsigned callers
+//   node relay.mjs --keys <folder>           starts it with the key: a share of its own
 //   node relay.mjs --keys <folder> public    makes the key if there is none, and prints its public half
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -48,10 +49,10 @@ export function signed(key, body, now = Date.now()) {
 }
 
 /**
- * Two questions at a time and 55 a minute, so the people of the web palace never wait long for the same graphics card.
+ * Two questions at a time and 55 a minute (18 without a key), so the people of the web palace never wait long for the same graphics card.
  * Talk with the player goes first. A passer-by who wonders what to do next is told "no" after a while and follows the rules instead.
  */
-export function relay({ key, server = SERVER, atOnce = 2, perMinute = 55, wait = { talk: 25_000, life: 20_000 }, most = 40, timeout = 40_000 }) {
+export function relay({ key, server = SERVER, atOnce = 2, perMinute = key ? 55 : 18, wait = { talk: 25_000, life: 20_000 }, most = 40, timeout = 40_000 }) {
   const line = [], sent = [];
   let busy = 0, share = null, pauseTo = 0, last = Date.now(), wake = null;
   const count = { answered: 0, silent: 0, refused: 0 };
@@ -73,7 +74,7 @@ export function relay({ key, server = SERVER, atOnce = 2, perMinute = 55, wait =
   async function ask(job) {
     try {
       const res = await fetch(`${server}/api/npc/chat`, { method: 'POST', redirect: 'error', body: job.body, signal: AbortSignal.timeout(timeout),
-        headers: { 'content-type': 'application/json', ...signed(key, job.body) } });
+        headers: { 'content-type': 'application/json', ...(key && signed(key, job.body)) } });
       share = res.headers.get('x-npc-share') ?? share;
       if (res.status === 429) { pauseTo = Date.now() + 1000 * Math.min(60, Number(res.headers.get('retry-after')) || 60); return job.done(503, { error: 'limit' }); }
       if (!res.ok) return job.done(res.status === 422 || res.status === 413 ? 400 : 503, { error: `server ${res.status}` });
@@ -93,7 +94,7 @@ export function relay({ key, server = SERVER, atOnce = 2, perMinute = 55, wait =
     // A web page open on this PC could try to use the relay too. Browsers send Origin, and cannot send x-tv-life without asking first, which is never granted.
     if (req.headers.origin || ![`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host)) return done(403, { error: 'not for browsers' });
     const url = new URL(req.url, 'http://x');
-    if (req.method === 'GET' && url.pathname === '/health') return done(200, { ok: true, name: 'npc-relay', share, busy, waiting: line.length, ...count });
+    if (req.method === 'GET' && url.pathname === '/health') return done(200, { ok: true, name: 'npc-relay', signs: !!key, share, busy, waiting: line.length, ...count });
     if (req.method !== 'POST' || url.pathname !== '/chat') return done(404, { error: 'no such thing' });
     if (req.headers['x-tv-life'] !== '1') return done(403, { error: 'x-tv-life is missing' });
     last = Date.now();
@@ -119,8 +120,8 @@ export function relay({ key, server = SERVER, atOnce = 2, perMinute = 55, wait =
 async function main() {
   const args = process.argv.slice(2), of = (name) => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
   const folder = of('--keys'), port = Number(of('--port') ?? PORT), idle = Number(of('--idle') ?? 20) * 60_000, server = of('--server') ?? SERVER;
-  if (!folder) { console.error('node relay.mjs --keys <folder outside every project> [public] [--idle <minutes>]'); process.exit(2); }
-  const key = keyIn(folder);
+  if (args.length && !(folder && args[0] === 'public')) { console.error('node relay.mjs [--keys <folder outside every project> [public]] [--idle <minutes>]'); process.exit(2); }
+  const key = folder ? keyIn(folder) : null;
   if (args[0] === 'public') return console.log(publicHalf(key));
   const it = relay({ key, server });
   it.http.on('error', async (e) => {

@@ -44,6 +44,15 @@ test('a question is signed and the answer comes back', async (t) => {
   assert.equal((await s.health()).share, 'unreal');
 });
 
+test('without a key it asks unsigned, and more slowly', async (t) => {
+  const s = await set(t, (q) => [200, good(q), { 'x-npc-share': 'guest' }], { key: null, wait: { life: 200, talk: 200 } });
+  const all = await Promise.all(Array.from({ length: 20 }, () => s.say('a')));
+  assert.equal(all.filter((r) => r.status === 200).length, 18);
+  assert.ok(Object.keys(s.asked[0].headers).every((h) => !h.startsWith('x-npc-')));
+  const { signs, share } = await s.health();
+  assert.deepEqual([signs, share], [false, 'guest']);
+});
+
 test('web pages and unknown programs get nothing', async (t) => {
   const s = await set(t, (q) => [200, good(q)]);
   assert.equal((await s.say('a', { headers: {} })).status, 403);
