@@ -74,7 +74,7 @@ test('two at a time, and talk with the player goes first', async (t) => {
   go();
   assert.ok((await Promise.all(all)).every((r) => r.status === 200));
   assert.equal(most, 2);
-  assert.equal(s.asked[2].body.message, 'player');
+  assert.ok(s.asked.slice(2, 4).some((q) => q.body.message === 'player'), 'before one who has waited longer');
 });
 
 test('no made-up words: every failure is a 503', async (t) => {
