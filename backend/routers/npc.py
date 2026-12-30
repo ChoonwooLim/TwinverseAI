@@ -122,7 +122,7 @@ def clean_reply(text: str, npc_name: str) -> str:
 
 @router.post("/chat", response_model=NPCChatResponse, dependencies=[Depends(npc_callers.admit)])
 async def npc_chat(request: Request, body: NPCChatRequest):
-    """서명한 궁궐 사이트는 따로 120/min, 서명 없는 호출은 주소마다 20/min 이고 모두 합쳐 40/min (services/npc_callers.py)."""
+    """서명한 궁궐 사이트는 따로 120/min, 언리얼 궁궐은 따로 60/min, 서명 없는 호출은 주소마다 20/min 이고 모두 합쳐 40/min (services/npc_callers.py)."""
     system_prompt = body.system_prompt or DEFAULT_SYSTEM_PROMPT.format(
         npc_name=body.npc_name,
         npc_role=body.npc_role,
