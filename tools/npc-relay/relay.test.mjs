@@ -65,11 +65,13 @@ test('web pages and unknown programs get nothing', async (t) => {
 });
 
 test('two at a time, and talk with the player goes first', async (t) => {
-  let now = 0, most = 0;
-  const s = await set(t, async (q) => { most = Math.max(most, ++now); await later(60); now--; return [200, good(q)]; });
+  let now = 0, most = 0, go; const gate = new Promise((ok) => { go = ok; });
+  const s = await set(t, async (q) => { most = Math.max(most, ++now); await gate; now--; return [200, good(q)]; });
   const all = ['a', 'b', 'c', 'd'].map((m) => s.say(m));
-  await later(20);
+  while ((await s.health()).waiting < 2) await later(5);
   all.push(s.say('player', { kind: 'talk' }));
+  while ((await s.health()).waiting < 3) await later(5);
+  go();
   assert.ok((await Promise.all(all)).every((r) => r.status === 200));
   assert.equal(most, 2);
   assert.equal(s.asked[2].body.message, 'player');
